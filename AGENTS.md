@@ -211,14 +211,16 @@ src/senator_of_rome/
   app.py                    # composition root
   core/
     ids.py
+    time.py
     rng.py
-    clock.py
     events.py
     results.py
+    money.py
     serialization.py
   domain/
     time/
     world/
+    powers/
     dynasty/
     information/
     seeds/
@@ -228,13 +230,14 @@ src/senator_of_rome/
     obligations/
     endgame/
   application/
-    campaign.py
+    game_session.py
     turn_engine.py
     commands/
     handlers/
     views/
     perception.py
     resolvers/
+    ports/
   content/
     schema.py
     loader.py
@@ -562,24 +565,21 @@ class NarrativePort(Protocol):
 
 ## 17. Команды
 
-Каркас ещё не создан. Когда появится `pyproject.toml`, ожидаемые команды:
+Каркас создан: `pyproject.toml`, `src/senator_of_rome`, `tests/`, настроены Ruff, mypy и pytest. Если `python` в PATH не указывает на 3.11, используй явный путь к интерпретатору venv.
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-pip install -e ".[dev]"
+```powershell
+C:\Python311\python.exe -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 
-pytest
-pytest tests/determinism -q
-ruff check src tests
-ruff format --check src tests
-mypy src
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check src tests
+.\.venv\Scripts\python.exe -m ruff format --check src tests
+.\.venv\Scripts\python.exe -m mypy src
 
-python -m senator_of_rome
-python -m senator_of_rome.simlab run --seed 42 --years 400 --policy heuristic
+.\.venv\Scripts\python.exe -m senator_of_rome
 ```
 
-До появления каркаса не выдумывай команды и не добавляй CI, который заведомо не проходит. Если создаёшь каркас — сразу настрой Ruff, mypy и pytest.
+`tests/determinism`, `simlab` и Pygame-цикл появятся на следующих этапах. Не добавляй CI, который заведомо не проходит.
 
 ---
 
