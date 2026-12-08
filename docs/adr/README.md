@@ -15,6 +15,8 @@
 | [0009](0009-pygame-presentation-adapter.md) | Pygame как сменный presentation-адаптер | Принято | 2026-12-07 |
 | [0010](0010-dynasty-campaign.md) | Кампания как династия | Принято | 2026-12-07 |
 | [0011](0011-schematic-vector-map.md) | Схематическая векторная карта | Принято | 2026-12-08 |
+| [0012](0012-campaign-state-and-save-envelope.md) | Состояние кампании и конверт JSON-сейва | Принято | 2026-12-08 |
+| [0013](0013-turn-loop-commands-and-journal.md) | Ходовой цикл, команды и журнал | Принято | 2026-12-08 |
 
 ## Формат ADR
 

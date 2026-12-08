@@ -216,3 +216,86 @@ sea:
     name: Понтийское море
   mare_tyrrhenum:
     name: Тирренское море
+
+calendar:
+  era:
+    bc: до н.э.
+    ad: н.э.
+  half:
+    first: первая половина
+    second: вторая половина
+  format:
+    date: "{month} — {half}, {year} г. {era}"
+  month:
+    ianuarius:
+      name: Январь
+    februarius:
+      name: Февраль
+    martius:
+      name: Март
+    aprilis:
+      name: Апрель
+    maius:
+      name: Май
+    iunius:
+      name: Июнь
+    quintilis:
+      name: Квинтилий
+    sextilis:
+      name: Секстилий
+    september:
+      name: Сентябрь
+    october:
+      name: Октябрь
+    november:
+      name: Ноябрь
+    december:
+      name: Декабрь
+
+life_stage:
+  childhood:
+    name: Детство
+  cursus:
+    name: Cursus honorum
+  full:
+    name: Сенатор
+
+phase:
+  letters:
+    name: Письма
+  economy:
+    name: Деньги
+  senate:
+    name: Сенат
+  army:
+    name: Армия
+  personal:
+    name: Личные дела
+
+ui:
+  player:
+    default_name: Сенатор
+  topbar:
+    turn: Ход
+    ap: ОД
+  save:
+    quicksave: Быстрое сохранение
+    autosave: Автосохранение
+    saved: Сохранено
+    failed: Не удалось сохранить
+
+save:
+  error:
+    not_found: Сейв не найден
+    corrupted: Файл сейва повреждён
+    incompatible: Сейв несовместим с текущей версией
+    hash_mismatch: Хеш состояния не совпадает
+    write_failed: Не удалось записать файл сейва
+
+command:
+  error:
+    unknown: Неизвестная команда
+    session_broken: Сессия повреждена — загрузите последнее автосохранение
+    internal: Внутренняя ошибка выполнения команды
+    campaign_finished: Кампания завершена
+    personal_phase_last: Фаза личных дел — последняя, ход завершается кнопкой «Конец хода»

@@ -1,0 +1,21 @@
+# Campaign calendar. The 400-year horizon is content, not a code constant.
+# One tick is half a month; leap days are absorbed by the second half of February.
+format: 1
+start_year: -300
+year_count: 400
+ticks_per_year: 24
+ticks_per_month: 2
+leap_policy: absorb
+months:
+  - {id: ianuarius, latin: Ianuarius}
+  - {id: februarius, latin: Februarius}
+  - {id: martius, latin: Martius}
+  - {id: aprilis, latin: Aprilis}
+  - {id: maius, latin: Maius}
+  - {id: iunius, latin: Iunius}
+  - {id: quintilis, latin: Quintilis}
+  - {id: sextilis, latin: Sextilis}
+  - {id: september, latin: September}
+  - {id: october, latin: October}
+  - {id: november, latin: November}
+  - {id: december, latin: December}

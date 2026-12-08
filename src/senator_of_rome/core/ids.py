@@ -7,13 +7,14 @@ serialize as ordinary strings.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import NewType
 
-from senator_of_rome.core._validation import require_str
+from senator_of_rome.core._validation import require_int, require_str
 
 _ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -29,6 +30,26 @@ def require_id(value: object, *, field: str = "id") -> str:
     if not is_valid_id(text):
         raise ValueError(f"{field} must be lowercase snake_case ASCII: {text!r}")
     return text
+
+
+def derive_campaign_id(
+    campaign_seed: int,
+    scenario_id: str,
+    content_version: str,
+) -> CampaignId:
+    """Derive a stable campaign id from the inputs that define a new run.
+
+    The id is deterministic so replaying the same seed and content produces the
+    same campaign identity and state hash.
+    """
+    seed = require_int(campaign_seed, field="campaign_seed")
+    if seed < 0:
+        raise ValueError(f"campaign_seed must be non-negative, got {seed}")
+    scenario = require_id(scenario_id, field="scenario_id")
+    version = require_str(content_version, field="content_version")
+    material = f"{seed}:{scenario}:{version}".encode()
+    digest = hashlib.blake2b(material, digest_size=12).hexdigest()
+    return CampaignId(f"campaign_{digest}")
 
 
 CampaignId = NewType("CampaignId", str)

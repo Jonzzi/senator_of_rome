@@ -8,7 +8,13 @@ from typing import Any, TypeVar
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from senator_of_rome.content.schema import MapDocument, ScenarioDocument
+from senator_of_rome.content.schema import (
+    BalanceDocument,
+    CalendarDocument,
+    ManifestDocument,
+    MapDocument,
+    ScenarioDocument,
+)
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
@@ -43,6 +49,21 @@ def load_map(path: Path) -> MapDocument:
 def load_scenario(path: Path) -> ScenarioDocument:
     """Load and schema-validate a scenario file."""
     return _validate_path(path, ScenarioDocument, _read_yaml(path))
+
+
+def load_manifest(path: Path) -> ManifestDocument:
+    """Load and schema-validate ``manifest.yaml``."""
+    return _validate_path(path, ManifestDocument, _read_yaml(path))
+
+
+def load_calendar(path: Path) -> CalendarDocument:
+    """Load and schema-validate ``calendar.yaml``."""
+    return _validate_path(path, CalendarDocument, _read_yaml(path))
+
+
+def load_balance(path: Path) -> BalanceDocument:
+    """Load and schema-validate ``balance.yaml``."""
+    return _validate_path(path, BalanceDocument, _read_yaml(path))
 
 
 def _flatten_localization(

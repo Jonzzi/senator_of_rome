@@ -1,0 +1,14 @@
+# Turn coefficients. Values come from Book 4; confirm and tune with simlab.
+# TODO(balance): validate the starting values against 400-year campaign metrics.
+format: 1
+turn:
+  default_life_stage: full
+  ap:
+    childhood: 1
+    cursus: 2
+    full: 3
+  span_ticks:
+    childhood: 24
+    cursus: 2
+    full: 1
+  skip_personal_stress: 1

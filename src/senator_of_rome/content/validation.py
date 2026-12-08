@@ -10,9 +10,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from math import isfinite
+from pathlib import Path
 
 from senator_of_rome.content.loader import ContentError
-from senator_of_rome.content.schema import MapDocument, ProvinceSpec, ScenarioDocument
+from senator_of_rome.content.schema import (
+    BalanceDocument,
+    CalendarDocument,
+    ManifestDocument,
+    MapDocument,
+    ProvinceSpec,
+    ScenarioDocument,
+)
 from senator_of_rome.core.geometry import (
     approximate_shared_boundary_length,
     convex_polygons_overlap,
@@ -21,6 +29,7 @@ from senator_of_rome.core.geometry import (
     polygon_area,
     polygon_self_intersects,
 )
+from senator_of_rome.core.time import CampaignCalendar
 
 Point = tuple[int, int]
 ADJACENCY_TOLERANCE = 1.5
@@ -259,9 +268,12 @@ def validate_scenario(
     map_document: MapDocument,
     *,
     localization: Mapping[str, str] | None = None,
+    calendar: CampaignCalendar | None = None,
 ) -> None:
     """Raise :class:`ContentError` if a scenario disagrees with the map."""
     errors: list[str] = []
+    if calendar is not None and not calendar.contains(scenario.start_tick):
+        errors.append(f"scenario start_tick {scenario.start_tick} is outside the campaign calendar")
     power_ids = [power.id for power in scenario.powers]
     repeated_powers = _duplicates(power_ids)
     if repeated_powers:
@@ -300,6 +312,74 @@ def validate_scenario(
     if errors:
         raise ContentError(
             "scenario validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def validate_manifest(document: ManifestDocument, root: Path) -> None:
+    """Raise :class:`ContentError` if a manifest file is missing or unsafe."""
+    errors: list[str] = []
+    root = root.resolve()
+    for relative in document.files:
+        path = (root / relative).resolve()
+        if root not in path.parents and path != root:
+            errors.append(f"manifest path escapes the content root: {relative}")
+            continue
+        if not path.is_file():
+            errors.append(f"manifest file is missing: {relative}")
+    if errors:
+        raise ContentError(
+            "manifest validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def validate_calendar(
+    document: CalendarDocument,
+    *,
+    localization: Mapping[str, str] | None = None,
+) -> None:
+    """Raise :class:`ContentError` if the calendar document is inconsistent."""
+    errors: list[str] = []
+    month_ids = [month.id for month in document.months]
+    repeated = _duplicates(month_ids)
+    if repeated:
+        errors.append(f"duplicate calendar month ids: {repeated}")
+    if len(document.months) != 12:
+        errors.append(f"calendar must have 12 months, got {len(document.months)}")
+
+    calendar = CampaignCalendar(start_year=document.start_year, year_count=document.year_count)
+    try:
+        first = calendar.to_date(0)
+        last = calendar.to_date(calendar.last_tick)
+    except ValueError as exc:
+        errors.append(f"calendar horizon is invalid: {exc}")
+    else:
+        if first.historical_year != document.start_year:
+            errors.append("calendar first date does not match start_year")
+        if last.absolute_tick != calendar.last_tick:
+            errors.append("calendar last date does not round-trip")
+        if localization is not None:
+            for month in document.months:
+                key = f"calendar.month.{month.id}.name"
+                if key not in localization:
+                    errors.append(f"missing localization key {key}")
+            for key in ("calendar.era.bc", "calendar.era.ad"):
+                if key not in localization:
+                    errors.append(f"missing localization key {key}")
+
+    if errors:
+        raise ContentError(
+            "calendar validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def validate_balance(document: BalanceDocument) -> None:
+    """Raise :class:`ContentError` if balance coefficients are unusable."""
+    errors: list[str] = []
+    if document.turn.default_life_stage not in {"childhood", "cursus", "full"}:
+        errors.append("unknown default life stage")
+    if errors:
+        raise ContentError(
+            "balance validation failed:\n" + "\n".join(f"- {error}" for error in errors)
         )
 
 

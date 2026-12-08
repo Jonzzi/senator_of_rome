@@ -17,7 +17,13 @@ for _path in (_REPO_ROOT / "src", _REPO_ROOT / "tools"):
 
 from senator_of_rome.content.loader import ContentError  # noqa: E402
 from senator_of_rome.content.registry import ContentRegistry  # noqa: E402
-from senator_of_rome.content.validation import validate_map, validate_scenario  # noqa: E402
+from senator_of_rome.content.validation import (  # noqa: E402
+    validate_balance,
+    validate_calendar,
+    validate_manifest,
+    validate_map,
+    validate_scenario,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,18 +33,27 @@ def main(argv: list[str] | None = None) -> int:
         content_root = Path(argv[0])
     try:
         registry = ContentRegistry.from_root(content_root)
+        validate_manifest(registry.manifest, content_root)
+        validate_calendar(registry.calendar, localization=registry.localization)
+        validate_balance(registry.balance)
         validate_map(registry.map, localization=registry.localization)
-        validate_scenario(registry.scenario, registry.map, localization=registry.localization)
+        validate_scenario(
+            registry.scenario,
+            registry.map,
+            localization=registry.localization,
+            calendar=registry.calendar_info.calendar,
+        )
     except ContentError as exc:
-        print(f"content lint failed:\n{exc}", file=sys.stderr)
+        print(exc, file=sys.stderr)
         return 1
+
+    calendar = registry.calendar_info.calendar
     print(
-        "content lint passed: "
+        "content ok: "
+        f"version {registry.content_version}, schema {registry.schema_version}, "
         f"{len(registry.map.provinces)} provinces, "
-        f"{len(registry.map.proconsulships)} proconsulships, "
-        f"{len(registry.map.seas)} seas, "
-        f"{len(registry.map.sea_routes)} sea routes, "
-        f"{len(registry.scenario.powers)} powers"
+        f"{len(registry.scenario.provinces)} scenario rows, "
+        f"{calendar.total_ticks} ticks"
     )
     return 0
 

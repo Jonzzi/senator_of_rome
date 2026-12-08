@@ -577,9 +577,12 @@ C:\Python311\python.exe -m venv .venv
 .\.venv\Scripts\python.exe -m mypy src
 
 .\.venv\Scripts\python.exe -m senator_of_rome
+.\.venv\Scripts\python.exe -m senator_of_rome check
+.\.venv\Scripts\python.exe -m senator_of_rome.simlab check
+.\.venv\Scripts\python.exe -m senator_of_rome.simlab run --seed 42 --years 400 --policy idle
 ```
 
-`simlab` и Pygame-цикл появятся на следующих этапах; базовые determinism-тесты ядра уже есть. Не добавляй CI, который заведомо не проходит.
+Pygame-цикл появится на следующем этапе; базовые determinism-тесты ядра и headless-проверка кампании уже есть. Не добавляй CI, который заведомо не проходит.
 
 ---
 

@@ -1,0 +1,1 @@
+"""Endgame and chronicle."""

@@ -239,19 +239,18 @@ core
 ```
 CampaignState
 ├── meta                 # seed, версии, campaign_id
-├── calendar             # absolute_tick, конфиг календаря
-├── world                # провинции, регионы, климат, пиратство
+├── tick                 # absolute_tick
+├── turn                 # индекс, фаза, ОД, длительность
+├── rng_streams          # снимки именованных потоков
+├── world                # провинции и контролёры (объективная истина)
 ├── dynasty              # gens, персонажи, браки, должности
 ├── information          # facts, claims, secrets, beliefs, messages
-├── seeds                # активные семена
-├── politics             # Сенат, фракции, законы, выборы, кризис
-├── economy              # счета, Казна, ledger, займы, инфляция
-├── military             # армии, флоты, приказы, бои
 ├── obligations          # обязательства и дедлайны
-├── scheduler            # отложенные задания
-├── endgame              # гражданская война, победа/поражение
 └── chronicle            # сжатая история кампании
 ```
+
+Срезы `seeds`, `politics`, `economy`, `military`, `scheduler`, `endgame`
+добавляются в корень по мере появления реального кода, а не заранее.
 
 Правила:
 
@@ -259,6 +258,7 @@ CampaignState
 - Каждый контекст владеет своим срезом; чужие срезы только читаются.
 - Состояние должно быть сериализуемым в JSON без лямбд, ссылок на функции и объектов времени выполнения.
 - `CampaignState` не содержит Pygame-объектов, путей, логов и кэшей нарратива.
+- Статический контент (карта, календарь, balance, локализация) не дублируется в состоянии; см. ADR-0012.
 
 ### 5.2. Объективная истина и знания
 
@@ -303,6 +303,11 @@ PlayerView
 ├── chronicle: последние события
 └── endgame: известные признаки кризиса
 ```
+
+В инкременте 1 реализован минимальный `PlayerView`: `campaign_id`,
+локализованное имя технического игрока, `life_stage`, дата, номер и фаза хода,
+ОД, подписи верхней панели и `MapView` из знаний активного актора. Остальные
+разделы добавляются вместе с доменами.
 
 Требования:
 
@@ -587,6 +592,33 @@ effects:
 - Журнал — для отладки, аудита и replay; основное сохранение — полный JSON состояния.
 - В сейв попадает ограниченный хвост журнала (например, 500 последних команд), чтобы не раздувать файл.
 - Полный журнал можно включить флагом `dev_mode`/`--full-journal`.
+
+### 7.8. Реализация ходового цикла (инкремент 2)
+
+- `state.tick` — первый тик текущего хода. `end_turn` прожигает
+  `[state.tick, state.tick + span_ticks)`, затем переносит `state.tick` на
+  следующий ход.
+- Последний ход обрабатывает `calendar.last_tick` (9599), после чего
+  `EndgameState(status, finished_tick)` фиксирует завершение, а `state.tick`
+  остаётся на последнем тике. `endgame` входит в `CampaignState`.
+- `AdvancePhase` бесплатно двигает фазы только вперёд; из `personal` она
+  отклоняется. `EndTurn` доступен из любой фазы, сжигает неиспользованные ОД и
+  запрашивает autosave.
+- `TurnEngine` зависит от `TurnRules`, `CampaignCalendar` и `SimulationPort`.
+  Порядок этапов тика задан в `TICK_STAGE_ORDER`; сейчас реализован только
+  `scheduler` (истечение обязательств). Остальные домены добавляют свои этапы
+  в том же порядке.
+- `CommandBus` хранит обработчики по типу команды, валидирует до мутации,
+  пересобирает `PlayerView` после команды и переводит сессию в `broken` после
+  непредвиденного исключения. `CommandResult` содержит `accepted`, `error`,
+  `warning`, `view`; `autosave` — внутренняя подсказка сессии.
+- Журнал хранится в конверте сейва (`SaveBundle(state, journal)`), не входит в
+  `state_hash`, пишет только принятые команды и хранит хвост 500 записей с
+  монотонным `sequence`.
+- `GameSession` синхронизирует `state.rng_streams` с живым `RngService` перед
+  расчётом hash и после успешной команды, поэтому save/load продолжает ту же
+  последовательность.
+- `schema_version` поднят до 2; миграции v1 → v2 нет до релиза.
 
 ---
 
@@ -1175,37 +1207,57 @@ RuleSet (эффективные правила)
 
 ### 16.3. Сейв в JSON (MVP)
 
-Формат:
+Формат (см. ADR-0012):
 
 ```json
 {
-  "format": "senator_of_rome_save",
-  "schema_version": 1,
-  "meta": {
-    "campaign_id": "cmp_0001",
-    "campaign_seed": 42,
-    "content_version": "0.1.0",
-    "game_version": "0.1.0",
-    "saved_at": "2026-12-07T12:00:00Z",
-    "state_hash": "sha256:...",
-    "turn": 12,
-    "date": { "year": -300, "month": 7, "half": 0 }
-  },
+  "format": "senator_of_rome.save",
+  "schema_version": 2,
+  "content_version": "0.1.0",
+  "game_version": "0.1.0",
+  "campaign_id": "campaign_<24 hex>",
+  "campaign_seed": 42,
+  "turn": 12,
+  "date": { "historical_year": -300, "month": 7, "half": 0 },
+  "state_hash": "sha256:...",
+  "saved_at": "2026-12-08T12:00:00Z",
   "state": { "...": "CampaignState" },
-  "journal": [ { "...": "последние команды, ограниченно" } ]
+  "journal": [
+    {
+      "sequence": 12,
+      "turn": 12,
+      "tick": 12,
+      "command_type": "end_turn",
+      "payload": {},
+      "actor_id": "player",
+      "state_hash_before": "sha256:...",
+      "state_hash_after": "sha256:..."
+    }
+  ]
 }
 ```
 
 Правила:
 
-- Полное состояние каждого сейва; журнал — необязательный хвост для отладки.
-- `state` — полный `CampaignState`, включая `state.meta`; верхнеуровневый `meta` — конверт и индекс для инструментов. Зеркальные значения (`campaign_id`, `campaign_seed`, `content_version`) должны совпадать и проверяются при загрузке.
-- `saved_at` — системное время только в meta, не в игровом состоянии.
-- Атомарная запись: temp-файл + `os.replace`.
-- Autosave: 3 ротационных слота, каждый ход/ключевое событие.
+- `state` — полный `CampaignState`; `journal` — ограниченный хвост последних
+  принятых команд (до 500). Журнал не входит в `state_hash` и не влияет на
+  игровую идентичность кампании.
+- `state` — полный `CampaignState`, включая `state.meta`; верхнеуровневые поля —
+  конверт и индекс для инструментов. Зеркальные значения (`campaign_id`,
+  `campaign_seed`, `turn`, `date`) должны совпадать и проверяются при загрузке.
+- `saved_at` — системное время только в конверте, не в игровом состоянии и не в hash.
+- Загрузка проверяет Pydantic-схему конверта, доменные инварианты, зеркала и
+  пересчитанный `state_hash`; ошибки типизированы и имеют ключ локализации.
+- Атомарная запись: temp-файл в той же директории + `fsync` + `os.replace`.
+- Autosave: 3 ротационных слота; сначала заполняются свободные, затем заменяется
+  слот с наименьшим `turn`. `load_latest_autosave` выбирает наибольший `turn`.
 - Ручные сейвы не перезаписывают autosave.
-- Путь по умолчанию: `saves/<campaign_id>/<slot>.json`; позже — пользовательская директория.
+- Путь по умолчанию: `%LOCALAPPDATA%\SenatorOfRome\saves`; переопределение —
+  `SENATOR_OF_ROME_SAVE_DIR`. Слоты: `quicksave.json`,
+  `autosave_0.json`..`autosave_2.json`, `manual_1.json`..`manual_99.json`.
 - JSON с `indent=2` для читаемости; хэш считается по компактной канонической форме.
+- MVP требует точного совпадения `content_version` и `schema_version`; старые
+  сейвы отклоняются до появления цепочки миграций.
 - Размер сейва контролируется retention; при росте > целевого — переход на msgpack/zstd (новый ADR).
 
 ### 16.4. Миграции
@@ -1260,6 +1312,7 @@ content/
 
 - Pydantic v2-схемы в `src/senator_of_rome/content/schema.py`; загрузка — `loader.py`, реестр — `registry.py`, кросс-документная валидация — `validation.py`.
 - Для карты: `MapDocument`, `ProvinceSpec`, `SeaSpec`, `SeaRouteSpec`, `LandEdgeSpec`; для сценария: `ScenarioDocument`, `PowerSpec`, `ScenarioProvinceSpec`.
+- Для конфигурации кампании: `ManifestDocument`, `CalendarDocument`, `BalanceDocument`; проверки — `validate_manifest`, `validate_calendar`, `validate_balance`.
 - Проверки:
   - уникальность ID;
   - существование ссылок;
@@ -1617,14 +1670,18 @@ src/senator_of_rome/
     obligations/
     endgame/
   application/
+    campaign_factory.py
     game_session.py
     turn_engine.py
+    view_assembler.py
     commands/
     handlers/
     views/
     perception.py
     resolvers/
     ports/
+      content.py
+      saves.py
   content/
     schema.py
     loader.py
@@ -1633,6 +1690,10 @@ src/senator_of_rome/
     view_builder.py
   infrastructure/
     persistence/
+      paths.py
+      state_codec.py
+      envelope.py
+      json_save.py
     narrative/
     logging.py
     settings.py
@@ -1647,6 +1708,7 @@ tests/
   integration/
   determinism/
   content/
+  architecture/
   scenario/
   ui/
 tools/
@@ -1700,6 +1762,8 @@ python tools/mapgen/generate.py --install
 python tools/mapgen/render_preview.py
 
 python -m senator_of_rome
+python -m senator_of_rome check --seed 42
+python -m senator_of_rome.simlab check --seed 42 --content content
 python -m senator_of_rome.simlab run --seed 42 --years 400 --policy heuristic
 ```
 
@@ -1754,13 +1818,30 @@ python -m senator_of_rome.simlab run --seed 42 --years 400 --policy heuristic
 - обновлены ADR/документация;
 - отчёт: что сделано, как проверено, допущения, долги.
 
-### 22.4. Текущее состояние: карта (2026-12-08)
+### 22.4. Текущее состояние: ядро кампании и ходовой цикл (2026-12-08)
+
+Карта:
 
 - `content/core/map.yaml`: 61 провинция, 10 проконсульств, 9 морей, 22 морских маршрута; файл сгенерирован и заморожен.
 - `content/scenarios/start_300bc.yaml`: 19 держав, `rome` — playable, `independent` — специальный контроллер, 7 спорных провинций на старте.
 - Реализованы `MapView`, `build_map_view`, `MapRenderer`; превью: `build/mapgen/game_preview.png`.
 - Проверки: `tests/content/test_map_content.py`, `tests/unit/test_map_view.py`, `tests/unit/test_map_renderer.py`, `tests/unit/test_core_geometry.py`, `tools/content_lint.py`.
-- Пока нет: интерактивного `MapScreen` (камера, выбор, подсказки), runtime-интеграции карты с `KnowledgeBase`/`PlayerView`, отображения армий и флотов, канонических атрибутов провинций.
+
+Кампания:
+
+- `content/core/calendar.yaml`, `content/core/balance.yaml`, `content/manifest.yaml`; `ContentRegistry` реализует `ContentPort`.
+- `CampaignState` с срезами `meta`, `tick`, `turn`, `rng_streams`, `world`, `dynasty`, `information`, `obligations`, `chronicle`, `endgame`.
+- `GameSession`, `campaign_factory`, `view_assembler` и минимальный `PlayerView`.
+- `TurnEngine`, `TickPipeline`/`CampaignSimulation`, `AdvancePhase`, `EndTurn`,
+  `CommandBus` и журнал принятых команд; `EndTurn` прожигает тики и делает autosave.
+- JSON-сейвы: конверт с `journal`, `state_hash`, атомарная запись, quicksave, три autosave-слота, загрузка последнего.
+- Headless-проверка: `python -m senator_of_rome check`, полный прогон
+  `python -m senator_of_rome.simlab run --seed 42 --years 400 --policy idle`;
+  тесты в `tests/integration/`, `tests/determinism/test_turn_determinism.py`,
+  `tests/architecture/test_import_boundaries.py`.
+- Технический игрок `player`, стартовое знание всей карты — `TODO(info)` до этапа информации.
+- Пока нет: контентных команд/`ActionDefinition`, Pygame-оболочки, интерактивного
+  `MapScreen`, миграций сейвов, доменных механик (кроме истечения обязательств).
 
 ---
 
