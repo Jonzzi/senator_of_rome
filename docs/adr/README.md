@@ -14,6 +14,7 @@
 | [0008](0008-llm-narrative-port.md) | LLM как опциональный `NarrativePort` | Принято | 2026-12-07 |
 | [0009](0009-pygame-presentation-adapter.md) | Pygame как сменный presentation-адаптер | Принято | 2026-12-07 |
 | [0010](0010-dynasty-campaign.md) | Кампания как династия | Принято | 2026-12-07 |
+| [0011](0011-schematic-vector-map.md) | Схематическая векторная карта | Принято | 2026-12-08 |
 
 ## Формат ADR
 

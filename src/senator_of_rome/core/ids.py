@@ -1,0 +1,118 @@
+"""Typed entity identifiers and references.
+
+Identifiers are stable Latin ``snake_case`` strings. ``NewType`` gives them a
+distinct static type without changing their runtime representation, so they
+serialize as ordinary strings.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import NewType
+
+from senator_of_rome.core._validation import require_str
+
+_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def is_valid_id(value: str) -> bool:
+    """Return whether ``value`` is a valid stable content identifier."""
+    return isinstance(value, str) and _ID_PATTERN.fullmatch(value) is not None
+
+
+def require_id(value: object, *, field: str = "id") -> str:
+    """Validate and return a stable identifier."""
+    text = require_str(value, field=field)
+    if not is_valid_id(text):
+        raise ValueError(f"{field} must be lowercase snake_case ASCII: {text!r}")
+    return text
+
+
+CampaignId = NewType("CampaignId", str)
+CharacterId = NewType("CharacterId", str)
+GensId = NewType("GensId", str)
+ProvinceId = NewType("ProvinceId", str)
+RegionId = NewType("RegionId", str)
+SeaRegionId = NewType("SeaRegionId", str)
+PowerId = NewType("PowerId", str)
+PeopleId = NewType("PeopleId", str)
+ArmyId = NewType("ArmyId", str)
+FleetId = NewType("FleetId", str)
+LegionId = NewType("LegionId", str)
+MessageId = NewType("MessageId", str)
+FactId = NewType("FactId", str)
+ClaimId = NewType("ClaimId", str)
+SecretId = NewType("SecretId", str)
+BeliefId = NewType("BeliefId", str)
+SeedId = NewType("SeedId", str)
+LawId = NewType("LawId", str)
+OfficeId = NewType("OfficeId", str)
+TraitId = NewType("TraitId", str)
+FactionId = NewType("FactionId", str)
+ElectionId = NewType("ElectionId", str)
+ObligationId = NewType("ObligationId", str)
+EventId = NewType("EventId", str)
+BattleId = NewType("BattleId", str)
+ScenarioId = NewType("ScenarioId", str)
+
+
+class EntityKind(StrEnum):
+    """Kinds of entities that can be referenced by messages and events."""
+
+    CAMPAIGN = "campaign"
+    CHARACTER = "character"
+    GENS = "gens"
+    PROVINCE = "province"
+    REGION = "region"
+    SEA_REGION = "sea_region"
+    POWER = "power"
+    PEOPLE = "people"
+    ARMY = "army"
+    FLEET = "fleet"
+    LEGION = "legion"
+    MESSAGE = "message"
+    FACT = "fact"
+    CLAIM = "claim"
+    SECRET = "secret"
+    BELIEF = "belief"
+    SEED = "seed"
+    LAW = "law"
+    OFFICE = "office"
+    TRAIT = "trait"
+    FACTION = "faction"
+    ELECTION = "election"
+    OBLIGATION = "obligation"
+    EVENT = "event"
+    BATTLE = "battle"
+    SCENARIO = "scenario"
+
+
+@dataclass(frozen=True, slots=True)
+class EntityRef:
+    """Typed reference to a domain entity."""
+
+    kind: EntityKind
+    entity_id: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.kind, EntityKind):
+            raise TypeError(f"kind must be an EntityKind, got {type(self.kind).__name__}")
+        object.__setattr__(self, "entity_id", require_id(self.entity_id, field="entity_id"))
+
+    def to_dict(self) -> dict[str, str]:
+        """Return a JSON-ready representation."""
+        return {"kind": self.kind.value, "id": self.entity_id}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, object]) -> EntityRef:
+        """Build a reference from its JSON representation."""
+        kind = data.get("kind")
+        entity_id = data.get("id")
+        if not isinstance(kind, str):
+            raise TypeError("kind must be a str")
+        if not isinstance(entity_id, str):
+            raise TypeError("id must be a str")
+        return cls(kind=EntityKind(kind), entity_id=entity_id)

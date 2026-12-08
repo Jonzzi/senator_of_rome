@@ -1,0 +1,1 @@
+.venv использует Python 3.11.0; вызывать команды через .\.venv\Scripts\python.exe.

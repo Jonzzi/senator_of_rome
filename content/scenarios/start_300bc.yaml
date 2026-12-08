@@ -1,0 +1,91 @@
+# Starting political map, 300 BC. Geography lives in content/core/map.yaml.
+# The scenario owns controllers and contested flags, never polygons.
+
+format: 1
+id: start_300bc
+start_tick: 0
+independent_color: "#7c7c72"
+
+powers:
+  - {id: rome, government: republic, color: "#9e3a3a", playable: true}
+  - {id: carthage, government: republic, color: "#6b4c8a"}
+  - {id: seleucids, government: kingdom, color: "#b08a43"}
+  - {id: ptolemaic_egypt, government: kingdom, color: "#4f8a6d"}
+  - {id: macedon, government: kingdom, color: "#3f6fa3"}
+  - {id: lysimachus, government: kingdom, color: "#7a5c3e"}
+  - {id: pontus, government: kingdom, color: "#8c4f6b"}
+  - {id: bithynia, government: kingdom, color: "#5f7f8f"}
+  - {id: pergamon, government: kingdom, color: "#9a7b4f"}
+  - {id: numidia, government: kingdom, color: "#7f6a3f"}
+  - {id: nabataea, government: kingdom, color: "#a87f5f"}
+  - {id: armenia, government: kingdom, color: "#6b6f8a"}
+  - {id: cappadocia, government: kingdom, color: "#8a6a5a"}
+  - {id: judaea, government: theocracy, color: "#7d7f5a"}
+  - {id: galatia, government: federation, color: "#6f8a5a"}
+  - {id: crete, government: city_state, color: "#5f8a8a"}
+  - {id: illyria, government: kingdom, color: "#6a7f9a"}
+  - {id: getae, government: kingdom, color: "#7a6f5a"}
+  - {id: syracuse, government: tyranny, color: "#b06a4f"}
+
+provinces:
+  - {id: achaia, controller: independent}
+  - {id: aegyptus, controller: ptolemaic_egypt}
+  - {id: africa_proconsularis, controller: carthage}
+  - {id: apulia, controller: rome}
+  - {id: aquitania, controller: independent}
+  - {id: arabia_petraea, controller: nabataea}
+  - {id: armenia, controller: armenia}
+  - {id: armorica, controller: independent}
+  - {id: asia, controller: pergamon}
+  - {id: baetica, controller: carthage}
+  - {id: belgica, controller: independent}
+  - {id: bithynia_et_pontus, controller: bithynia, contested: true}
+  - {id: britannia, controller: independent}
+  - {id: bruttium, controller: rome, contested: true}
+  - {id: caledonia, controller: independent}
+  - {id: campania, controller: rome}
+  - {id: cappadocia, controller: cappadocia}
+  - {id: celtica, controller: independent}
+  - {id: celtiberia, controller: independent}
+  - {id: cilicia, controller: independent}
+  - {id: corsica, controller: carthage}
+  - {id: creta, controller: crete}
+  - {id: cyprus, controller: ptolemaic_egypt}
+  - {id: dacia, controller: independent}
+  - {id: epirus, controller: independent}
+  - {id: etruria, controller: rome, contested: true}
+  - {id: galatia, controller: galatia}
+  - {id: gallaecia, controller: independent}
+  - {id: gallia_cispadana, controller: independent}
+  - {id: gallia_narbonensis, controller: independent}
+  - {id: germania_inferior, controller: independent}
+  - {id: germania_magna, controller: independent}
+  - {id: germania_superior, controller: independent}
+  - {id: hispania_citerior, controller: carthage, contested: true}
+  - {id: illyria, controller: illyria}
+  - {id: judaea, controller: ptolemaic_egypt}
+  - {id: latium, controller: rome}
+  - {id: libya, controller: independent}
+  - {id: liguria, controller: independent}
+  - {id: lucania, controller: rome, contested: true}
+  - {id: lusitania, controller: independent}
+  - {id: lycia_et_pamphylia, controller: independent}
+  - {id: macedonia, controller: macedon}
+  - {id: mauretania, controller: independent}
+  - {id: mesopotamia, controller: seleucids, contested: true}
+  - {id: moesia, controller: getae}
+  - {id: noricum, controller: independent}
+  - {id: numidia, controller: numidia}
+  - {id: pannonia, controller: independent}
+  - {id: picenum, controller: rome}
+  - {id: raetia, controller: independent}
+  - {id: samnium, controller: rome, contested: true}
+  - {id: sardinia, controller: carthage}
+  - {id: sarmatia, controller: independent}
+  - {id: scythia, controller: independent}
+  - {id: sicilia_occidentalis, controller: carthage}
+  - {id: sicilia_orientalis, controller: syracuse}
+  - {id: syria, controller: seleucids}
+  - {id: thracia, controller: lysimachus}
+  - {id: umbria, controller: rome}
+  - {id: venetia_et_histria, controller: independent}

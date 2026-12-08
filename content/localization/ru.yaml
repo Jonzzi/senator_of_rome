@@ -1,0 +1,218 @@
+# Russian localization. Keys are flattened to dotted paths by the loader.
+# Add new languages as separate files; never put user-visible Russian in code.
+
+map:
+  title: Карта
+  legend:
+    contested: жёлтая точка — спорная провинция
+    owner_border: цветная граница — владение
+
+province:
+  achaia:
+    name: Ахайя
+  aegyptus:
+    name: Египет
+  africa_proconsularis:
+    name: Проконсульская Африка
+  apulia:
+    name: Апулия
+  aquitania:
+    name: Аквитания
+  arabia_petraea:
+    name: Аравия Петрейская
+  armenia:
+    name: Армения
+  armorica:
+    name: Арморика
+  asia:
+    name: Азия
+  baetica:
+    name: Бетика
+  belgica:
+    name: Белгика
+  bithynia_et_pontus:
+    name: Вифиния и Понт
+  britannia:
+    name: Британия
+  bruttium:
+    name: Бруттий
+  caledonia:
+    name: Каледония
+  campania:
+    name: Кампания
+  cappadocia:
+    name: Каппадокия
+  celtica:
+    name: Кельтика
+  celtiberia:
+    name: Кельтиберия
+  cilicia:
+    name: Киликия
+  corsica:
+    name: Корсика
+  creta:
+    name: Крит
+  cyprus:
+    name: Кипр
+  dacia:
+    name: Дакия
+  epirus:
+    name: Эпир
+  etruria:
+    name: Этрурия
+  galatia:
+    name: Галатия
+  gallaecia:
+    name: Галлеция
+  gallia_cispadana:
+    name: Циспаданская Галлия
+  gallia_narbonensis:
+    name: Нарбонская Галлия
+  germania_inferior:
+    name: Нижняя Германия
+  germania_magna:
+    name: Великая Германия
+  germania_superior:
+    name: Верхняя Германия
+  hispania_citerior:
+    name: Ближняя Испания
+  illyria:
+    name: Иллирия
+  judaea:
+    name: Иудея
+  latium:
+    name: Лаций
+  libya:
+    name: Ливия
+  liguria:
+    name: Лигурия
+  lucania:
+    name: Лукания
+  lusitania:
+    name: Лузитания
+  lycia_et_pamphylia:
+    name: Ликия и Памфилия
+  macedonia:
+    name: Македония
+  mauretania:
+    name: Мавретания
+  mesopotamia:
+    name: Месопотамия
+  moesia:
+    name: Мёзия
+  noricum:
+    name: Норик
+  numidia:
+    name: Нумидия
+  pannonia:
+    name: Паннония
+  picenum:
+    name: Пицен
+  raetia:
+    name: Реция
+  samnium:
+    name: Самний
+  sardinia:
+    name: Сардиния
+  sarmatia:
+    name: Сарматия
+  scythia:
+    name: Скифия
+  sicilia_occidentalis:
+    name: Западная Сицилия
+  sicilia_orientalis:
+    name: Восточная Сицилия
+  syria:
+    name: Сирия
+  thracia:
+    name: Фракия
+  umbria:
+    name: Умбрия
+  venetia_et_histria:
+    name: Венетия и Истрия
+
+power:
+  armenia:
+    name: Армения
+  bithynia:
+    name: Вифиния
+  cappadocia:
+    name: Каппадокия
+  carthage:
+    name: Карфаген
+  crete:
+    name: Крит
+  galatia:
+    name: Галатия
+  getae:
+    name: Геты
+  illyria:
+    name: Иллирия
+  judaea:
+    name: Иудея
+  lysimachus:
+    name: Лисимах
+  macedon:
+    name: Македония
+  nabataea:
+    name: Набатея
+  numidia:
+    name: Нумидия
+  pergamon:
+    name: Пергам
+  pontus:
+    name: Понт
+  ptolemaic_egypt:
+    name: Птолемеи
+  rome:
+    name: Рим
+  seleucids:
+    name: Селевкиды
+  syracuse:
+    name: Сиракузы
+
+controller:
+  independent:
+    name: Независимые
+
+proconsulship:
+  aegyptus:
+    name: Египет
+  africa:
+    name: Африка
+  britannia:
+    name: Британия
+  danuvius:
+    name: Дунай
+  gallia:
+    name: Галлия
+  germania:
+    name: Германия
+  graecia:
+    name: Греция
+  hispania:
+    name: Испания
+  italia:
+    name: Италия
+  oriens:
+    name: Восток
+
+sea:
+  mare_adriaticum:
+    name: Адриатическое море
+  mare_aegaeum:
+    name: Эгейское море
+  mare_africanum:
+    name: Африканское море
+  mare_atlanticum:
+    name: Атлантическое море
+  mare_internum_occidentale:
+    name: Западное Внутреннее море
+  mare_internum_orientale:
+    name: Восточное Внутреннее море
+  mare_ionium:
+    name: Ионийское море
+  mare_ponticum:
+    name: Понтийское море
+  mare_tyrrhenum:
+    name: Тирренское море

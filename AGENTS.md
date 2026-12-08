@@ -579,7 +579,7 @@ C:\Python311\python.exe -m venv .venv
 .\.venv\Scripts\python.exe -m senator_of_rome
 ```
 
-`tests/determinism`, `simlab` и Pygame-цикл появятся на следующих этапах. Не добавляй CI, который заведомо не проходит.
+`simlab` и Pygame-цикл появятся на следующих этапах; базовые determinism-тесты ядра уже есть. Не добавляй CI, который заведомо не проходит.
 
 ---
 

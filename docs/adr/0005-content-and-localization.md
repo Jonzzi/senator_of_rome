@@ -11,7 +11,7 @@
 ## Решение
 
 - Контент — **YAML-файлы** в `content/`.
-- Схемы — **Pydantic v2** (`content/schema.py`), загрузка через `ContentLoader`, реестр `ContentRegistry`.
+- Схемы — **Pydantic v2** (`src/senator_of_rome/content/schema.py`), загрузка через `load_map`/`load_scenario`/`load_localization`; реестр `ContentRegistry`.
 - `content/manifest.yaml` содержит `content_version`, `schema_version` и список файлов.
 - `content/core/balance.yaml` — коэффициенты, пороги, тайминги, диапазоны словесных шкал.
 - `content/localization/ru.yaml` — все пользовательские строки.

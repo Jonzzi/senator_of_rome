@@ -1,0 +1,311 @@
+"""Cross-document validation for static content.
+
+Schema validation catches malformed YAML.  This module catches broken
+references, impossible geometry and unreachable provinces.  It is intentionally
+separate from :mod:`senator_of_rome.content.loader`: loading stays fast, while
+``content_lint`` and tests run the expensive checks.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from math import isfinite
+
+from senator_of_rome.content.loader import ContentError
+from senator_of_rome.content.schema import MapDocument, ProvinceSpec, ScenarioDocument
+from senator_of_rome.core.geometry import (
+    approximate_shared_boundary_length,
+    convex_polygons_overlap,
+    is_convex,
+    point_in_polygon,
+    polygon_area,
+    polygon_self_intersects,
+)
+
+Point = tuple[int, int]
+ADJACENCY_TOLERANCE = 1.5
+ADJACENCY_THRESHOLD = 6.0
+GRID_WIDTH = 1920
+GRID_HEIGHT = 1080
+START_PROVINCE = "latium"
+INDEPENDENT_CONTROLLER = "independent"
+
+
+def derive_land_adjacency(
+    provinces: Mapping[str, Sequence[Point]],
+    extra_edges: Sequence[tuple[str, str]] = (),
+    *,
+    tolerance: float = ADJACENCY_TOLERANCE,
+    threshold: float = ADJACENCY_THRESHOLD,
+) -> dict[str, set[str]]:
+    """Derive symmetric land adjacency from shared polygon boundaries."""
+    adjacency: dict[str, set[str]] = {province_id: set() for province_id in provinces}
+    ids = sorted(provinces)
+    for index, first in enumerate(ids):
+        for second in ids[index + 1 :]:
+            shared = approximate_shared_boundary_length(
+                provinces[first],
+                provinces[second],
+                tolerance=tolerance,
+            )
+            if shared >= threshold:
+                adjacency[first].add(second)
+                adjacency[second].add(first)
+    for source, target in extra_edges:
+        if source not in adjacency or target not in adjacency:
+            raise ValueError(f"land edge references unknown province: {source}-{target}")
+        adjacency[source].add(target)
+        adjacency[target].add(source)
+    return adjacency
+
+
+def _duplicates(values: Sequence[str]) -> list[str]:
+    seen: set[str] = set()
+    repeated: set[str] = set()
+    for value in values:
+        if value in seen:
+            repeated.add(value)
+        seen.add(value)
+    return sorted(repeated)
+
+
+def _province_polygons(document: MapDocument) -> dict[str, tuple[Point, ...]]:
+    return {province.id: province.polygon for province in document.provinces}
+
+
+def _validate_geometry(document: MapDocument, errors: list[str]) -> None:
+    width = document.grid.width
+    height = document.grid.height
+    for province in document.provinces:
+        label = f"province {province.id}"
+        polygon = province.polygon
+        if len(set(polygon)) != len(polygon):
+            errors.append(f"{label}: polygon has duplicate vertices")
+        if any(not (0 <= x < width and 0 <= y < height) for x, y in polygon):
+            errors.append(f"{label}: polygon leaves the map grid")
+        if not isfinite(polygon_area(polygon)) or polygon_area(polygon) <= 0:
+            errors.append(f"{label}: polygon has no area")
+            continue
+        if polygon_self_intersects(polygon):
+            errors.append(f"{label}: polygon self-intersects")
+        if not is_convex(polygon):
+            errors.append(f"{label}: polygon is not convex")
+        if not point_in_polygon(province.label_position, polygon):
+            errors.append(f"{label}: label_position lies outside the polygon")
+        if province.port_position is not None and not point_in_polygon(
+            province.port_position, polygon
+        ):
+            errors.append(f"{label}: port_position lies outside the polygon")
+
+    for index, first in enumerate(document.provinces):
+        for second in document.provinces[index + 1 :]:
+            if convex_polygons_overlap(first.polygon, second.polygon, tolerance=1.0):
+                errors.append(f"provinces {first.id} and {second.id} overlap")
+
+
+def _validate_references(document: MapDocument, errors: list[str]) -> None:
+    proconsulship_ids = {row.id for row in document.proconsulships}
+    province_ids = {row.id for row in document.provinces}
+    sea_ids = {row.id for row in document.seas}
+    route_ids = {row.id for row in document.sea_routes}
+
+    for province in document.provinces:
+        if province.proconsulship not in proconsulship_ids:
+            errors.append(f"province {province.id}: unknown proconsulship {province.proconsulship}")
+        if province.id in province.neighbors:
+            errors.append(f"province {province.id}: lists itself as a neighbor")
+        for neighbor in province.neighbors:
+            if neighbor not in province_ids:
+                errors.append(f"province {province.id}: unknown neighbor {neighbor}")
+
+    for sea in document.seas:
+        if not (0 <= sea.label_position[0] < document.grid.width):
+            errors.append(f"sea {sea.id}: label_position leaves the map grid")
+        if not (0 <= sea.label_position[1] < document.grid.height):
+            errors.append(f"sea {sea.id}: label_position leaves the map grid")
+
+    seen_pairs: set[frozenset[str]] = set()
+    for route in document.sea_routes:
+        if route.source not in province_ids or route.target not in province_ids:
+            errors.append(f"sea route {route.id}: unknown endpoint")
+            continue
+        if route.source == route.target:
+            errors.append(f"sea route {route.id}: source equals target")
+        pair = frozenset({route.source, route.target})
+        if pair in seen_pairs:
+            errors.append(f"sea route {route.id}: duplicate port pair")
+        seen_pairs.add(pair)
+        source = next(row for row in document.provinces if row.id == route.source)
+        target = next(row for row in document.provinces if row.id == route.target)
+        if source.port_position is None or target.port_position is None:
+            errors.append(f"sea route {route.id}: endpoint has no port")
+        for sea_id in route.seas:
+            if sea_id not in sea_ids:
+                errors.append(f"sea route {route.id}: unknown sea {sea_id}")
+
+    if len(route_ids) != len(document.sea_routes):
+        errors.append("sea route ids must be unique")
+
+    seen_land_pairs: set[frozenset[str]] = set()
+    for edge in document.land_edges:
+        if edge.source not in province_ids or edge.target not in province_ids:
+            errors.append(f"land edge {edge.source}-{edge.target}: unknown endpoint")
+            continue
+        if edge.source == edge.target:
+            errors.append(f"land edge {edge.source}-{edge.target}: source equals target")
+        pair = frozenset({edge.source, edge.target})
+        if pair in seen_land_pairs:
+            errors.append(f"land edge {edge.source}-{edge.target}: duplicate pair")
+        seen_land_pairs.add(pair)
+
+
+def _validate_adjacency(document: MapDocument, errors: list[str]) -> None:
+    provinces = _province_polygons(document)
+    extra_edges = [(edge.source, edge.target) for edge in document.land_edges]
+    try:
+        derived = derive_land_adjacency(provinces, extra_edges)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    for province in document.provinces:
+        declared = set(province.neighbors)
+        if declared != derived[province.id]:
+            missing = sorted(derived[province.id] - declared)
+            extra = sorted(declared - derived[province.id])
+            errors.append(
+                f"province {province.id}: neighbors mismatch (missing={missing}, extra={extra})"
+            )
+
+
+def _validate_connectivity(document: MapDocument, errors: list[str]) -> None:
+    graph: dict[str, set[str]] = {
+        province.id: set(province.neighbors) for province in document.provinces
+    }
+    for route in document.sea_routes:
+        if route.source in graph and route.target in graph:
+            graph[route.source].add(route.target)
+            graph[route.target].add(route.source)
+    if START_PROVINCE not in graph:
+        errors.append(f"start province {START_PROVINCE} is missing")
+        return
+    reached = {START_PROVINCE}
+    pending = [START_PROVINCE]
+    while pending:
+        current = pending.pop()
+        for neighbor in graph[current]:
+            if neighbor not in reached:
+                reached.add(neighbor)
+                pending.append(neighbor)
+    missing = sorted(set(graph) - reached)
+    if missing:
+        errors.append(f"provinces unreachable by land or sea: {missing}")
+
+
+def _validate_localization(
+    document: MapDocument,
+    localization: Mapping[str, str],
+    errors: list[str],
+) -> None:
+    for row in document.proconsulships:
+        key = f"proconsulship.{row.id}.name"
+        if key not in localization:
+            errors.append(f"missing localization key {key}")
+    for province in document.provinces:
+        key = f"province.{province.id}.name"
+        if key not in localization:
+            errors.append(f"missing localization key {key}")
+    for sea in document.seas:
+        key = f"sea.{sea.id}.name"
+        if key not in localization:
+            errors.append(f"missing localization key {key}")
+
+
+def validate_map(
+    document: MapDocument,
+    *,
+    expected_grid: tuple[int, int] = (GRID_WIDTH, GRID_HEIGHT),
+    localization: Mapping[str, str] | None = None,
+) -> None:
+    """Raise :class:`ContentError` if the map document is internally broken."""
+    errors: list[str] = []
+    if (document.grid.width, document.grid.height) != expected_grid:
+        errors.append(
+            f"map grid must be {expected_grid[0]}x{expected_grid[1]}, "
+            f"got {document.grid.width}x{document.grid.height}"
+        )
+    for label, values in (
+        ("proconsulship", [row.id for row in document.proconsulships]),
+        ("province", [row.id for row in document.provinces]),
+        ("sea", [row.id for row in document.seas]),
+        ("sea route", [row.id for row in document.sea_routes]),
+    ):
+        repeated = _duplicates(values)
+        if repeated:
+            errors.append(f"duplicate {label} ids: {repeated}")
+
+    _validate_geometry(document, errors)
+    _validate_references(document, errors)
+    _validate_adjacency(document, errors)
+    _validate_connectivity(document, errors)
+    if localization is not None:
+        _validate_localization(document, localization, errors)
+
+    if errors:
+        raise ContentError("map validation failed:\n" + "\n".join(f"- {error}" for error in errors))
+
+
+def validate_scenario(
+    scenario: ScenarioDocument,
+    map_document: MapDocument,
+    *,
+    localization: Mapping[str, str] | None = None,
+) -> None:
+    """Raise :class:`ContentError` if a scenario disagrees with the map."""
+    errors: list[str] = []
+    power_ids = [power.id for power in scenario.powers]
+    repeated_powers = _duplicates(power_ids)
+    if repeated_powers:
+        errors.append(f"duplicate power ids: {repeated_powers}")
+    playable = [power.id for power in scenario.powers if power.playable]
+    if len(playable) != 1:
+        errors.append(f"exactly one playable power is required, got {playable}")
+
+    province_ids = [row.id for row in scenario.provinces]
+    repeated_provinces = _duplicates(province_ids)
+    if repeated_provinces:
+        errors.append(f"duplicate scenario provinces: {repeated_provinces}")
+    map_province_ids = {province.id for province in map_document.provinces}
+    missing = sorted(map_province_ids - set(province_ids))
+    unknown = sorted(set(province_ids) - map_province_ids)
+    if missing:
+        errors.append(f"scenario does not cover provinces: {missing}")
+    if unknown:
+        errors.append(f"scenario references unknown provinces: {unknown}")
+
+    known_controllers = set(power_ids) | {INDEPENDENT_CONTROLLER}
+    for row in scenario.provinces:
+        if row.controller not in known_controllers:
+            errors.append(f"province {row.id}: unknown controller {row.controller}")
+
+    if localization is not None:
+        for power in scenario.powers:
+            key = f"power.{power.id}.name"
+            if key not in localization:
+                errors.append(f"missing localization key {key}")
+        if INDEPENDENT_CONTROLLER in {row.controller for row in scenario.provinces}:
+            key = f"controller.{INDEPENDENT_CONTROLLER}.name"
+            if key not in localization:
+                errors.append(f"missing localization key {key}")
+
+    if errors:
+        raise ContentError(
+            "scenario validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def province_by_id(document: MapDocument, province_id: str) -> ProvinceSpec:
+    """Return a province or raise a content error."""
+    for province in document.provinces:
+        if province.id == province_id:
+            return province
+    raise ContentError(f"unknown province {province_id}")

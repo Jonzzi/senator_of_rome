@@ -14,8 +14,8 @@
 
 - Единый `RngService`; глобальный `random` запрещён.
 - Именованные потоки: `combat`, `elections`, `seeds`, `messages`, `investigation`, `province:<id>`, `character:<id>`, `seed:<id>`, `battle:<id>`.
-- Seed потока: `blake2b(f"{campaign_seed}:{stream}:{context}")` → 64-битное целое.
-- MVP: `random.Random` на поток; состояние сериализуется в JSON-совместимый вид.
+- Seed потока: `blake2b(f"{campaign_seed}:{stream}:{context}")` → 64-битное целое (первые 8 байт digest, big-endian unsigned).
+- MVP: `random.Random` на поток; состояние сериализуется в JSON-совместимый вид. `gauss_next` хранится hex-строкой, чтобы в сейве не было float.
 - Состояние всех потоков входит в сейв; после загрузки продолжение детерминировано.
 - Запрещены `hash()`, `id()`, порядок файлов, неотсортированные `set`/`dict`, `datetime.now()`, `time.time()`, `os.urandom()` в игровой логике.
 
@@ -23,7 +23,7 @@
 
 - Все игровые величины в сохраняемом состоянии — целые: деньги, статы, проценты в basis points, даты.
 - Float в сохраняемом состоянии запрещён; производные float допустимы только внутри вычислений с явным округлением.
-- `state_hash = sha256(canonical_json(state))`, где `state` — полный `CampaignState`, включая `state.meta`.
+- `state_hash = sha256(canonical_json(state))`, где `state` — полный `CampaignState`, включая `state.meta`; в сейве и API hash хранится строкой `sha256:<hex>`.
 - Канонический JSON: `sort_keys=True`, `separators=(",", ":")`, `ensure_ascii=False`, без пробелов.
 - В hash не входят: `format`, `schema_version`, `saved_at`, `game_version`, сам `state_hash`, путь сейва, логи, кэш нарратива, UI-состояние.
 - `content_version` входит в `state.meta` и hash; `schema_version` — в конверт. Обе версии учитываются при загрузке.

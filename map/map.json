@@ -1,0 +1,213 @@
+{
+  "map_info": {
+    "width": 1920,
+    "height": 1080,
+    "background_image": "map_base.png"
+  },
+  "provinces": {
+    "roma": {
+      "name": "Latium",
+      "owner": "rome",
+      "polygon": [[1000, 480], [1050, 460], [1080, 520], [1060, 580], [1000, 550], [950, 520]],
+      "adjacent": ["etruria", "campania", "samnium"]
+    },
+    "etruria": {
+      "name": "Etruria",
+      "owner": "rome",
+      "polygon": [[920, 400], [1050, 380], [1000, 480], [950, 520], [900, 480]],
+      "adjacent": ["roma", "gallia_cisalpina", "umbria"]
+    },
+    "gallia_cisalpina": {
+      "name": "Gallia Cisalpina",
+      "owner": "barbarians",
+      "polygon": [[880, 280], [1100, 250], [1120, 380], [1050, 380], [920, 400], [850, 350]],
+      "adjacent": ["etruria", "umbria", "venetia", "gallia_transalpina"]
+    },
+    "campania": {
+      "name": "Campania",
+      "owner": "rome",
+      "polygon": [[1000, 550], [1060, 580], [1080, 630], [1020, 650], [980, 600]],
+      "adjacent": ["roma", "samnium", "apulia", "sicilia"]
+    },
+    "samnium": {
+      "name": "Samnium",
+      "owner": "rome",
+      "polygon": [[1050, 460], [1120, 480], [1110, 560], [1060, 580], [1000, 480]],
+      "adjacent": ["roma", "etruria", "campania", "apulia"]
+    },
+    "apulia": {
+      "name": "Apulia",
+      "owner": "rome",
+      "polygon": [[1080, 520], [1160, 540], [1180, 620], [1080, 630], [1060, 580]],
+      "adjacent": ["samnium", "campania", "calabria"]
+    },
+    "calabria": {
+      "name": "Calabria",
+      "owner": "rome",
+      "polygon": [[1080, 630], [1180, 620], [1200, 700], [1120, 720], [1080, 680]],
+      "adjacent": ["apulia", "sicilia"]
+    },
+    "sicilia": {
+      "name": "Sicilia",
+      "owner": "carthage",
+      "polygon": [[900, 680], [1020, 660], [1080, 680], [1020, 760], [930, 750], [880, 700]],
+      "adjacent": ["campania", "calabria", "africa"]
+    },
+    "sardinia": {
+      "name": "Sardinia",
+      "owner": "carthage",
+      "polygon": [[750, 550], [800, 540], [820, 590], [780, 650], [740, 620]],
+      "adjacent": ["corsica", "italia_west"]
+    },
+    "corsica": {
+      "name": "Corsica",
+      "owner": "carthage",
+      "polygon": [[740, 450], [780, 450], [790, 500], [760, 530], [730, 500]],
+      "adjacent": ["sardinia", "etruria", "gallia_transalpina"]
+    },
+    "umbria": {
+      "name": "Umbria",
+      "owner": "rome",
+      "polygon": [[1050, 380], [1120, 380], [1120, 480], [1050, 460], [1000, 480]],
+      "adjacent": ["etruria", "gallia_cisalpina", "samnium"]
+    },
+    "venetia": {
+      "name": "Venetia",
+      "owner": "barbarians",
+      "polygon": [[1120, 250], [1250, 280], [1230, 350], [1120, 380]],
+      "adjacent": ["gallia_cisalpina", "illyricum", "umbria"]
+    },
+    "illyricum": {
+      "name": "Illyricum",
+      "owner": "barbarians",
+      "polygon": [[1230, 350], [1350, 400], [1320, 480], [1220, 450], [1120, 380]],
+      "adjacent": ["venetia", "macedonia"]
+    },
+    "macedonia": {
+      "name": "Macedonia",
+      "owner": "greece",
+      "polygon": [[1320, 480], [1400, 440], [1480, 500], [1450, 560], [1350, 550], [1220, 450]],
+      "adjacent": ["illyricum", "epirus", "achaea", "bithynia"]
+    },
+    "epirus": {
+      "name": "Epirus",
+      "owner": "greece",
+      "polygon": [[1280, 520], [1350, 550], [1320, 600], [1260, 580]],
+      "adjacent": ["macedonia", "achaea", "illyricum"]
+    },
+    "achaea": {
+      "name": "Achaea",
+      "owner": "greece",
+      "polygon": [[1260, 580], [1320, 600], [1380, 650], [1350, 700], [1280, 660], [1220, 620]],
+      "adjacent": ["epirus", "macedonia", "asia", "creta"]
+    },
+    "creta": {
+      "name": "Creta",
+      "owner": "greece",
+      "polygon": [[1350, 730], [1420, 720], [1430, 750], [1360, 760]],
+      "adjacent": ["achaea", "asia", "cyrenaica"]
+    },
+    "asia": {
+      "name": "Asia",
+      "owner": "greece",
+      "polygon": [[1450, 560], [1550, 580], [1600, 650], [1520, 680], [1380, 650], [1350, 550]],
+      "adjacent": ["macedonia", "bithynia", "lycia", "achaea"]
+    },
+    "bithynia": {
+      "name": "Bithynia",
+      "owner": "greece",
+      "polygon": [[1550, 500], [1700, 520], [1680, 580], [1550, 580], [1480, 500]],
+      "adjacent": ["macedonia", "asia", "syria", "pontus"]
+    },
+    "lycia": {
+      "name": "Lycia",
+      "owner": "greece",
+      "polygon": [[1520, 680], [1600, 650], [1680, 700], [1600, 750], [1480, 720]],
+      "adjacent": ["asia", "syria", "cyrenaica"]
+    },
+    "pontus": {
+      "name": "Pontus",
+      "owner": "east",
+      "polygon": [[1680, 450], [1850, 480], [1820, 550], [1700, 520]],
+      "adjacent": ["bithynia", "syria"]
+    },
+    "syria": {
+      "name": "Syria",
+      "owner": "east",
+      "polygon": [[1680, 580], [1820, 550], [1900, 650], [1800, 750], [1680, 700]],
+      "adjacent": ["bithynia", "pontus", "lycia", "aegyptus"]
+    },
+    "aegyptus": {
+      "name": "Aegyptus",
+      "owner": "east",
+      "polygon": [[1450, 800], [1650, 780], [1800, 750], [1850, 950], [1550, 1050], [1400, 950]],
+      "adjacent": ["syria", "lycia", "cyrenaica"]
+    },
+    "cyrenaica": {
+      "name": "Cyrenaica",
+      "owner": "greece",
+      "polygon": [[1200, 750], [1350, 730], [1450, 800], [1400, 950], [1250, 900], [1150, 850]],
+      "adjacent": ["creta", "aegyptus", "africa"]
+    },
+    "africa": {
+      "name": "Africa Proconsularis",
+      "owner": "carthage",
+      "polygon": [[900, 760], [1080, 730], [1150, 780], [1150, 850], [950, 900], [850, 850]],
+      "adjacent": ["sicilia", "cyrenaica", "numidia"]
+    },
+    "numidia": {
+      "name": "Numidia",
+      "owner": "numidia",
+      "polygon": [[700, 780], [850, 850], [950, 900], [850, 1000], [650, 950], [600, 850]],
+      "adjacent": ["africa", "mauretania"]
+    },
+    "mauretania": {
+      "name": "Mauretania",
+      "owner": "numidia",
+      "polygon": [[300, 700], [550, 750], [600, 850], [650, 950], [300, 950], [200, 850]],
+      "adjacent": ["numidia", "hispania_baetica"]
+    },
+    "hispania_baetica": {
+      "name": "Hispania Baetica",
+      "owner": "carthage",
+      "polygon": [[200, 550], [450, 580], [500, 650], [400, 700], [250, 650]],
+      "adjacent": ["mauretania", "hispania_citerior", "hispania_lusitania"]
+    },
+    "hispania_citerior": {
+      "name": "Hispania Citerior",
+      "owner": "carthage",
+      "polygon": [[450, 580], [600, 500], [650, 550], [550, 650], [500, 650]],
+      "adjacent": ["hispania_baetica", "gallia_transalpina", "hispania_lusitania"]
+    },
+    "hispania_lusitania": {
+      "name": "Hispania Lusitania",
+      "owner": "barbarians",
+      "polygon": [[200, 400], [450, 450], [450, 580], [250, 650], [150, 550]],
+      "adjacent": ["hispania_baetica", "hispania_citerior", "gallia_aquitania"]
+    },
+    "gallia_aquitania": {
+      "name": "Gallia Aquitania",
+      "owner": "barbarians",
+      "polygon": [[400, 300], [600, 320], [650, 420], [550, 480], [450, 450], [350, 400]],
+      "adjacent": ["hispania_lusitania", "gallia_transalpina", "gallia_celtica"]
+    },
+    "gallia_transalpina": {
+      "name": "Gallia Transalpina",
+      "owner": "barbarians",
+      "polygon": [[600, 320], [800, 350], [850, 450], [700, 500], [600, 500], [550, 480]],
+      "adjacent": ["gallia_aquitania", "gallia_celtica", "gallia_cisalpina", "hispania_citerior"]
+    },
+    "gallia_celtica": {
+      "name": "Gallia Celtica",
+      "owner": "barbarians",
+      "polygon": [[450, 200], [700, 220], [800, 350], [600, 320], [400, 300]],
+      "adjacent": ["gallia_aquitania", "gallia_transalpina", "britannia"]
+    },
+    "britannia": {
+      "name": "Britannia",
+      "owner": "barbarians",
+      "polygon": [[500, 80], [700, 100], [750, 200], [650, 250], [450, 200]],
+      "adjacent": ["gallia_celtica"]
+    }
+  }
+}
