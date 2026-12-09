@@ -5,6 +5,7 @@ from __future__ import annotations
 from senator_of_rome.application.ports.content import ContentPort
 from senator_of_rome.application.views.player_view import CampaignDateView, PlayerView
 from senator_of_rome.domain.campaign.state import CampaignState
+from senator_of_rome.domain.time.turn import Phase
 
 
 def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerView:
@@ -51,5 +52,7 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         turn_label=content.text("ui.topbar.turn"),
         ap_label=content.text("ui.topbar.ap"),
         campaign_finished=state.endgame.is_finished,
+        can_advance_phase=not state.endgame.is_finished and state.turn.phase is not Phase.PERSONAL,
+        can_end_turn=not state.endgame.is_finished,
         map=map_view,
     )

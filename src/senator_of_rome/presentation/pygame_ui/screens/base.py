@@ -1,0 +1,75 @@
+"""Screen contract and the narrow controller interface screens may use."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Protocol
+
+import pygame
+
+from senator_of_rome.application.views.player_view import PlayerView
+from senator_of_rome.presentation.pygame_ui.fonts import Fonts
+from senator_of_rome.presentation.pygame_ui.theme import Theme
+
+
+class UiController(Protocol):
+    """Actions a screen may request from the application shell.
+
+    Screens never touch ``GameSession`` or domain objects directly; every state
+    change goes through these methods, and the shell refreshes ``view``.
+    """
+
+    @property
+    def view(self) -> PlayerView: ...
+
+    @property
+    def fonts(self) -> Fonts: ...
+
+    @property
+    def theme(self) -> Theme: ...
+
+    @property
+    def can_continue(self) -> bool: ...
+
+    def text(self, key: str) -> str: ...
+
+    def new_campaign(self) -> None: ...
+
+    def continue_campaign(self) -> None: ...
+
+    def quit_to_menu(self) -> None: ...
+
+    def quit_game(self) -> None: ...
+
+    def advance_phase(self) -> None: ...
+
+    def end_turn(self) -> None: ...
+
+    def quicksave(self) -> None: ...
+
+    def quickload(self) -> None: ...
+
+
+class Screen(ABC):
+    """One drawable, event-handling screen."""
+
+    def on_enter(self, controller: UiController) -> None:
+        """Hook for building cached geometry when the screen becomes active."""
+        return None
+
+    @abstractmethod
+    def handle_event(
+        self,
+        event: pygame.event.Event,
+        controller: UiController,
+    ) -> None:
+        """React to one Pygame event without mutating campaign state."""
+
+    @abstractmethod
+    def draw(
+        self,
+        surface: pygame.Surface,
+        controller: UiController,
+        now_ms: int,
+    ) -> None:
+        """Draw the screen for one frame."""

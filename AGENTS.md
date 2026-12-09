@@ -578,11 +578,16 @@ C:\Python311\python.exe -m venv .venv
 
 .\.venv\Scripts\python.exe -m senator_of_rome
 .\.venv\Scripts\python.exe -m senator_of_rome check
+.\.venv\Scripts\python.exe -m senator_of_rome check --seed 42
 .\.venv\Scripts\python.exe -m senator_of_rome.simlab check
 .\.venv\Scripts\python.exe -m senator_of_rome.simlab run --seed 42 --years 400 --policy idle
 ```
 
-Pygame-цикл появится на следующем этапе; базовые determinism-тесты ядра и headless-проверка кампании уже есть. Не добавляй CI, который заведомо не проходит.
+`python -m senator_of_rome` запускает Pygame-оболочку: стартовое меню, карта,
+фазы, конец хода, пауза, quicksave/quickload. Окно — 1920×1080 без
+масштабирования; при меньшем дисплее показывается понятная ошибка. `check` и
+`simlab` остаются headless и не импортируют Pygame. Флаги композиционного
+корня: `--content`, `--save-dir`, `--seed` (seed первой новой кампании).
 
 ---
 

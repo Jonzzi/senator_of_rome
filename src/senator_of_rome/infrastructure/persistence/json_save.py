@@ -169,6 +169,56 @@ class JsonSaveRepository:
             raise first_error
         raise SaveNotFound("no readable autosave slots exist")
 
+    def has_any_save(self) -> bool:
+        """Return whether any quicksave, autosave or manual save exists."""
+        return any(self._paths.path_for(slot).is_file() for slot in self._all_slots())
+
+    def load_newest(self) -> SaveBundle:
+        """Load the most recently written readable save across all slots.
+
+        ``saved_at`` is the primary key because it reflects the last write, even
+        when an older campaign has advanced further. Turn and slot order are
+        deterministic tie-breakers. Unreadable files are skipped; if no readable
+        candidates remain, the first corruption is reported.
+        """
+        candidates: list[tuple[datetime, int, int, SaveSlot]] = []
+        unreadable: list[SaveCorrupted] = []
+        for order, slot in enumerate(self._all_slots()):
+            path = self._paths.path_for(slot)
+            if not path.is_file():
+                continue
+            envelope = self._peek(slot)
+            if envelope is None:
+                unreadable.append(SaveCorrupted(f"save {path} is unreadable"))
+                continue
+            saved_at = envelope.saved_at
+            if saved_at.tzinfo is None:
+                saved_at = saved_at.replace(tzinfo=UTC)
+            candidates.append((saved_at, envelope.turn, -order, slot))
+
+        if not candidates:
+            if unreadable:
+                raise unreadable[0]
+            raise SaveNotFound("no save slots exist")
+
+        first_error: SaveCorrupted | SaveIncompatible | None = None
+        for _, _, _, slot in sorted(candidates, key=lambda item: item[:3], reverse=True):
+            try:
+                return self.load(slot)
+            except (SaveCorrupted, SaveIncompatible) as exc:
+                if first_error is None:
+                    first_error = exc
+        if first_error is not None:
+            raise first_error
+        raise SaveNotFound("no readable save slots exist")
+
+    @staticmethod
+    def _all_slots() -> tuple[SaveSlot, ...]:
+        slots = [SaveSlot(SaveSlotKind.QUICKSAVE)]
+        slots.extend(SaveSlot(SaveSlotKind.AUTOSAVE, index) for index in range(AUTOSAVE_SLOT_COUNT))
+        slots.extend(SaveSlot(SaveSlotKind.MANUAL, index) for index in range(1, 100))
+        return tuple(slots)
+
     def _make_envelope(self, bundle: SaveBundle) -> SaveEnvelope:
         state = bundle.state
         if state.meta.content_version != self._content_version:

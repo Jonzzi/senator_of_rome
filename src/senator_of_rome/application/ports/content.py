@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Protocol
 
+from senator_of_rome.application.ports.text import TextPort
 from senator_of_rome.application.views.map_view import MapView
 from senator_of_rome.core.ids import ScenarioId, require_id
 from senator_of_rome.core.time import MONTHS_PER_YEAR, CampaignCalendar
@@ -102,7 +103,7 @@ class ScenarioStart:
         object.__setattr__(self, "contested", tuple(sorted(set(self.contested))))
 
 
-class ContentPort(Protocol):
+class ContentPort(TextPort, Protocol):
     """Read-only access to static content needed by the application layer."""
 
     @property
@@ -118,8 +119,6 @@ class ContentPort(Protocol):
     def turn_rules(self) -> TurnRules: ...
 
     def scenario_start(self) -> ScenarioStart: ...
-
-    def text(self, key: str) -> str: ...
 
     def build_map_view(
         self,

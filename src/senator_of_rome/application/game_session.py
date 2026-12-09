@@ -137,6 +137,20 @@ class GameSession:
         self._require_compatible(bundle.state)
         self._install_runtime(bundle.state, bundle.journal)
 
+    def load_newest(self) -> None:
+        """Replace the current state with the most recently written save."""
+        bundle = self._require_saves().load_newest()
+        self._require_compatible(bundle.state)
+        self._install_runtime(bundle.state, bundle.journal)
+
+    def has_any_save(self) -> bool:
+        """Return whether a save exists that the player can continue from."""
+        return self.saves is not None and self.saves.has_any_save()
+
+    def restart(self, *, campaign_seed: int) -> None:
+        """Start a fresh campaign in this session, keeping the save repository."""
+        self._install_runtime(create_campaign(self.content, campaign_seed=campaign_seed), ())
+
     def _bundle(self) -> SaveBundle:
         return SaveBundle(state=self.state, journal=self._bus.journal)
 

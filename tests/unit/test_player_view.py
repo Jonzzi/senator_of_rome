@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from senator_of_rome.application.game_session import GameSession
 from senator_of_rome.content.registry import ContentRegistry
+from senator_of_rome.domain.time.turn import Phase
 
 
 def test_player_view_contains_only_localized_player_data(registry: ContentRegistry) -> None:
@@ -24,6 +25,8 @@ def test_player_view_contains_only_localized_player_data(registry: ContentRegist
     assert view.turn_label == "Ход"
     assert view.ap_label == "ОД"
     assert not view.campaign_finished
+    assert view.can_advance_phase
+    assert view.can_end_turn
 
     assert view.map.title == "Карта"
     assert len(view.map.provinces) == 61
@@ -52,5 +55,17 @@ def test_view_reports_a_finished_campaign(registry: ContentRegistry) -> None:
     view = session.player_view()
 
     assert view.campaign_finished
+    assert not view.can_advance_phase
+    assert not view.can_end_turn
     assert view.date.year == 100
     assert view.date.era == "н.э."
+
+
+def test_personal_phase_blocks_advance_but_not_end_turn(registry: ContentRegistry) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+    session.state.turn.phase = Phase.PERSONAL
+
+    view = session.player_view()
+
+    assert not view.can_advance_phase
+    assert view.can_end_turn

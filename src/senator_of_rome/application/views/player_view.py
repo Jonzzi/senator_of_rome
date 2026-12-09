@@ -39,4 +39,6 @@ class PlayerView:
     turn_label: str
     ap_label: str
     campaign_finished: bool
+    can_advance_phase: bool
+    can_end_turn: bool
     map: MapView

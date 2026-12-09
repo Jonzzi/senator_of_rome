@@ -273,16 +273,59 @@ phase:
     name: Личные дела
 
 ui:
+  app:
+    title: Senator of Rome
   player:
     default_name: Сенатор
+  start:
+    subtitle: Сенатор. Письма. Карта.
+    hint: Стол сенатора · 1920×1080
+    new_campaign: Новая кампания
+    continue: Продолжить
+    quit: Выход
   topbar:
     turn: Ход
+    turn_format: "{label} {index}"
     ap: ОД
+    ap_format: "{label}: {remaining}/{total}"
+    phase_format: "Фаза: {phase}"
+    status: "{turn}   ·   {phase}   ·   {ap}"
+  action:
+    advance_phase: Следующая фаза
+    end_turn: Конец хода
+    menu: Меню
+  pause:
+    title: Пауза
+    resume: Продолжить
+    quicksave: Быстрое сохранение
+    quickload: Быстрая загрузка
+    quit_to_menu: Выйти в меню
+    quit_game: Выйти из игры
+  finished:
+    title: Кампания завершена
+    date_format: "Последний год: {year} г. {era}"
+    to_menu: В главное меню
+  tooltip:
+    owner: "Владелец: {owner}"
+    owner_unknown: "Владелец: неизвестен"
+    region: "Область: {region}"
+    neighbors: "Соседи: {neighbors}"
+    contested: Спорная провинция
+    separator: ", "
+  toast:
+    campaign_started: Кампания начата
   save:
     quicksave: Быстрое сохранение
     autosave: Автосохранение
     saved: Сохранено
+    loaded: Загружено
     failed: Не удалось сохранить
+  display:
+    too_small: >-
+      Для игры требуется дисплей не меньше {required_width}×{required_height}.
+      Текущий размер: {width}×{height}. Измените разрешение или масштаб Windows.
+  error:
+    generic: Не удалось выполнить действие
 
 save:
   error:

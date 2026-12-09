@@ -131,3 +131,11 @@ class SaveRepository(Protocol):
     def load_latest_autosave(self) -> SaveBundle:
         """Load the autosave with the highest turn, falling back deterministically."""
         ...
+
+    def has_any_save(self) -> bool:
+        """Return whether at least one save file exists in any slot."""
+        ...
+
+    def load_newest(self) -> SaveBundle:
+        """Load the most recently written readable save across all slots."""
+        ...

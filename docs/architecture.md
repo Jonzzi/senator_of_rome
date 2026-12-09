@@ -1818,7 +1818,7 @@ python -m senator_of_rome.simlab run --seed 42 --years 400 --policy heuristic
 - обновлены ADR/документация;
 - отчёт: что сделано, как проверено, допущения, долги.
 
-### 22.4. Текущее состояние: ядро кампании и ходовой цикл (2026-12-08)
+### 22.4. Текущее состояние: ядро кампании, ходовой цикл и Pygame-оболочка (2026-12-09)
 
 Карта:
 
@@ -1840,8 +1840,22 @@ python -m senator_of_rome.simlab run --seed 42 --years 400 --policy heuristic
   тесты в `tests/integration/`, `tests/determinism/test_turn_determinism.py`,
   `tests/architecture/test_import_boundaries.py`.
 - Технический игрок `player`, стартовое знание всей карты — `TODO(info)` до этапа информации.
-- Пока нет: контентных команд/`ActionDefinition`, Pygame-оболочки, интерактивного
-  `MapScreen`, миграций сейвов, доменных механик (кроме истечения обязательств).
+
+UI:
+
+- `PygameApp` + `StartScreen`/`MapScreen`: полноэкранное окно 1920×1080,
+  стартовое меню, карта, верхняя панель, тултипы, пауза, тосты и финальный
+  баннер.
+- «Новая кампания» делает autosave хода 0; «Продолжить» загружает самый новый
+  сейв по `saved_at`; `F5`/`F9` работают со слотом quicksave.
+- `PlayerView.can_advance_phase`/`can_end_turn` не дают UI импортировать `Phase`;
+  экраны зависят от `UiController`, `PlayerView` и `TextPort`.
+- Проверки: `tests/unit/test_ui_smoke.py`, `test_hit_test.py`,
+  `test_display.py`, `test_map_renderer.py`, `test_cli.py`.
+- Решение и границы — ADR-0014.
+- Пока нет: контентных команд/`ActionDefinition`, экранов Desk/Letters/Сената/
+  армии/экономики/семьи/хроники, ручных слотов сохранения, настроек и
+  dev-overlay, миграций сейвов, доменных механик (кроме истечения обязательств).
 
 ---
 

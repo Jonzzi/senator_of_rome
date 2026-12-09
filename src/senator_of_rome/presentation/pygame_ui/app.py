@@ -1,0 +1,212 @@
+"""Pygame application shell: screen switching, commands and toasts."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pygame
+
+from senator_of_rome.application.commands import AdvancePhase, CommandResult, EndTurn
+from senator_of_rome.application.game_session import GameSession
+from senator_of_rome.application.ports.saves import SaveError, SaveSlot, SaveSlotKind
+from senator_of_rome.application.ports.text import TextPort
+from senator_of_rome.application.views.player_view import PlayerView
+from senator_of_rome.core.results import ErrorInfo
+from senator_of_rome.presentation.pygame_ui.display import (
+    DisplayError,
+    init_display,
+    show_fatal_error,
+)
+from senator_of_rome.presentation.pygame_ui.fonts import Fonts, load_fonts
+from senator_of_rome.presentation.pygame_ui.screens import (
+    MapScreen,
+    Screen,
+    StartScreen,
+)
+from senator_of_rome.presentation.pygame_ui.theme import THEME, Theme
+from senator_of_rome.presentation.pygame_ui.widgets import Toast
+
+FPS = 60
+
+
+class PygameApp:
+    """Own the window, the active screen and all state-changing UI actions."""
+
+    def __init__(
+        self,
+        session: GameSession,
+        text: TextPort,
+        *,
+        generate_seed: Callable[[], int],
+        next_seed: int | None = None,
+        fonts: Fonts | None = None,
+        theme: Theme = THEME,
+        clock: Callable[[], int] = pygame.time.get_ticks,
+        display_factory: Callable[[TextPort], pygame.Surface] = init_display,
+    ) -> None:
+        self._session = session
+        self._text = text
+        self._generate_seed = generate_seed
+        self._next_seed = next_seed
+        self._fonts = fonts if fonts is not None else load_fonts()
+        self._theme = theme
+        self._clock = clock
+        self._display_factory = display_factory
+        self._view = session.player_view()
+        self._toast: Toast | None = None
+        self._quit = False
+        self._screen: Screen = StartScreen()
+        self._screen.on_enter(self)
+
+    def run(self) -> int:
+        """Run the event loop until the player quits."""
+        try:
+            surface = self._display_factory(self._text)
+        except DisplayError as exc:
+            show_fatal_error(self._text.text("ui.app.title"), str(exc))
+            return 1
+        frame_clock = pygame.time.Clock()
+        try:
+            while not self._quit:
+                for event in pygame.event.get():
+                    if event.type == pygame.QUIT:
+                        self._quit = True
+                        break
+                    self.handle_event(event)
+                self.render(surface)
+                pygame.display.flip()
+                frame_clock.tick(FPS)
+        finally:
+            pygame.quit()
+        return 0
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        """Forward one event to the active screen."""
+        self._screen.handle_event(event, self)
+
+    def render(self, surface: pygame.Surface) -> None:
+        """Draw the current screen and the active toast onto ``surface``."""
+        now_ms = self._clock()
+        self._screen.draw(surface, self, now_ms)
+        if self._toast is None:
+            return
+        if self._toast.expired(now_ms):
+            self._toast = None
+            return
+        self._toast.draw(surface, self._fonts, self._theme, now_ms)
+
+    # -- UiController -----------------------------------------------------
+
+    @property
+    def view(self) -> PlayerView:
+        return self._view
+
+    @property
+    def fonts(self) -> Fonts:
+        return self._fonts
+
+    @property
+    def theme(self) -> Theme:
+        return self._theme
+
+    @property
+    def can_continue(self) -> bool:
+        return self._session.has_any_save()
+
+    def text(self, key: str) -> str:
+        return self._text.text(key)
+
+    def new_campaign(self) -> None:
+        seed = self._next_seed if self._next_seed is not None else self._generate_seed()
+        self._next_seed = None
+        self._session.restart(campaign_seed=seed)
+        self._refresh_view()
+        saved = self._autosave()
+        self._show_screen(MapScreen())
+        if saved:
+            self._toast_key("ui.toast.campaign_started")
+
+    def continue_campaign(self) -> None:
+        try:
+            self._session.load_newest()
+        except SaveError as exc:
+            self._toast_error(exc)
+            return
+        self._refresh_view()
+        self._show_screen(MapScreen())
+
+    def quit_to_menu(self) -> None:
+        self._autosave()
+        self._refresh_view()
+        self._show_screen(StartScreen())
+
+    def quit_game(self) -> None:
+        self._quit = True
+
+    def advance_phase(self) -> None:
+        self._apply_result(self._session.execute(AdvancePhase()))
+
+    def end_turn(self) -> None:
+        self._apply_result(self._session.execute(EndTurn()))
+
+    def quicksave(self) -> None:
+        try:
+            self._session.quicksave()
+        except SaveError as exc:
+            self._toast_error(exc)
+            return
+        self._toast_key("ui.save.saved")
+
+    def quickload(self) -> None:
+        try:
+            self._session.load_slot(SaveSlot(SaveSlotKind.QUICKSAVE))
+        except SaveError as exc:
+            self._toast_error(exc)
+            return
+        self._refresh_view()
+        self._toast_key("ui.save.loaded")
+
+    # -- Internals --------------------------------------------------------
+
+    def _apply_result(self, result: CommandResult) -> None:
+        self._view = result.view
+        if result.error is not None:
+            self._toast_error(result.error)
+        elif result.warning is not None:
+            self._toast_error(result.warning)
+
+    def _show_screen(self, screen: Screen) -> None:
+        self._screen = screen
+        screen.on_enter(self)
+
+    def _refresh_view(self) -> None:
+        self._view = self._session.player_view()
+
+    def _autosave(self) -> bool:
+        if self._session.saves is None:
+            return True
+        try:
+            self._session.autosave()
+        except SaveError as exc:
+            self._toast_error(exc)
+            return False
+        return True
+
+    def _toast_key(self, key: str, *, kind: str = "info") -> None:
+        try:
+            message = self._text.text(key)
+        except KeyError:
+            message = self._text.text("ui.error.generic")
+        self._toast = Toast(message=message, kind=kind, created_ms=self._clock())
+
+    def _toast_error(self, error: ErrorInfo | SaveError) -> None:
+        try:
+            template = self._text.text(error.localization_key)
+        except KeyError:
+            template = self._text.text("ui.error.generic")
+        details = error.details if isinstance(error, ErrorInfo) else {}
+        try:
+            message = template.format(**details)
+        except (KeyError, IndexError, ValueError):
+            message = template
+        self._toast = Toast(message=message, kind="error", created_ms=self._clock())

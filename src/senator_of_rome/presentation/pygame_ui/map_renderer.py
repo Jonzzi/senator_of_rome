@@ -8,11 +8,11 @@ never reads content, scenarios or domain state: everything it draws arrives in a
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
 
 import pygame
 
 from senator_of_rome.application.views.map_view import MapProvinceView, MapView
+from senator_of_rome.presentation.pygame_ui.text import draw_text_centered, wrap_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,63 +28,7 @@ class MapTheme:
     text_muted: str = "#aec5d4"
     panel: tuple[int, int, int, int] = (12, 20, 28, 210)
     contested: str = "#f0c419"
-
-
-def _supports_cyrillic(font: pygame.font.Font) -> bool:
-    metrics = font.metrics("Я")
-    return bool(metrics) and metrics[0] is not None
-
-
-@lru_cache(maxsize=32)
-def load_ui_font(size: int) -> pygame.font.Font:
-    """Load a font that contains Cyrillic glyphs, with a safe fallback."""
-    if not pygame.font.get_init():
-        pygame.font.init()
-    for name in ("Segoe UI", "Arial", "DejaVu Sans", "Noto Sans", "Liberation Sans"):
-        path = pygame.font.match_font(name)
-        if path is None:
-            continue
-        font = pygame.font.Font(path, size)
-        if _supports_cyrillic(font):
-            return font
-    # TODO(font): bundle a licensed Cyrillic font; the default font may show boxes.
-    return pygame.font.Font(None, size)
-
-
-def _wrap(text: str, font: pygame.font.Font, max_width: int) -> list[str]:
-    words = text.split()
-    if not words:
-        return [text]
-    lines: list[str] = []
-    current = ""
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if current and font.size(candidate)[0] > max_width:
-            lines.append(current)
-            current = word
-        else:
-            current = candidate
-    if current:
-        lines.append(current)
-    return lines
-
-
-def _draw_centered(
-    surface: pygame.Surface,
-    lines: list[str],
-    font: pygame.font.Font,
-    color: pygame.Color,
-    center: tuple[int, int],
-    *,
-    line_gap: int = 2,
-) -> None:
-    heights = [font.size(line)[1] for line in lines]
-    total = sum(heights) + line_gap * (len(lines) - 1)
-    y = center[1] - total // 2
-    for line, height in zip(lines, heights, strict=True):
-        image = font.render(line, True, color)
-        surface.blit(image, (center[0] - image.get_width() // 2, y))
-        y += height + line_gap
+    highlight: str = "#f0c419"
 
 
 class MapRenderer:
@@ -101,6 +45,9 @@ class MapRenderer:
         title_font: pygame.font.Font,
         label_font: pygame.font.Font,
         small_font: pygame.font.Font,
+        show_title: bool = True,
+        show_legend: bool = True,
+        highlight_province: str | None = None,
     ) -> None:
         """Render ``view`` without mutating it or any game state."""
         if surface.get_size() != (view.width, view.height):
@@ -116,16 +63,20 @@ class MapRenderer:
         for province in view.provinces:
             self._draw_province_label(surface, province, small_font)
         for sea in view.seas:
-            lines = _wrap(sea.name, label_font, 150)
-            _draw_centered(
+            lines = wrap_text(sea.name, label_font, 150)
+            draw_text_centered(
                 surface,
                 lines,
                 label_font,
-                pygame.Color(self.theme.text_muted),
+                self.theme.text_muted,
                 sea.label_position,
             )
-        self._draw_title(surface, view, title_font)
-        self._draw_legend(surface, view, small_font)
+        if highlight_province is not None:
+            self._draw_highlight(surface, view, highlight_province)
+        if show_title:
+            self._draw_title(surface, view, title_font)
+        if show_legend:
+            self._draw_legend(surface, view, small_font)
 
     def _draw_routes(self, surface: pygame.Surface, view: MapView) -> None:
         for route in view.routes:
@@ -161,17 +112,29 @@ class MapRenderer:
     ) -> None:
         xs = [point[0] for point in province.polygon]
         max_width = max(60, max(xs) - min(xs) - 6)
-        lines = _wrap(province.name, font, min(max_width, 170))
-        _draw_centered(
+        lines = wrap_text(province.name, font, min(max_width, 170))
+        draw_text_centered(
             surface,
             lines,
             font,
-            pygame.Color(self.theme.text),
+            self.theme.text,
             province.label_position,
         )
         if province.contested:
             x, y = province.label_position
             pygame.draw.circle(surface, self.theme.contested, (x + 10, y - 16), 3)
+
+    def _draw_highlight(
+        self,
+        surface: pygame.Surface,
+        view: MapView,
+        province_id: str,
+    ) -> None:
+        for province in view.provinces:
+            if province.id != province_id:
+                continue
+            pygame.draw.polygon(surface, self.theme.highlight, province.polygon, 4)
+            return
 
     def _draw_title(
         self,

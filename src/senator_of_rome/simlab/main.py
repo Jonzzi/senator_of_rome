@@ -20,42 +20,11 @@ from senator_of_rome.application.ports.saves import (
     SaveSlot,
     SaveSlotKind,
 )
+from senator_of_rome.content.bootstrap import load_validated_registry, resolve_content_root
 from senator_of_rome.content.registry import ContentRegistry
-from senator_of_rome.content.validation import (
-    validate_balance,
-    validate_calendar,
-    validate_manifest,
-    validate_map,
-    validate_scenario,
-)
 from senator_of_rome.core.serialization import state_hash
 from senator_of_rome.core.time import TICKS_PER_YEAR
 from senator_of_rome.infrastructure.persistence.json_save import JsonSaveRepository
-
-DEFAULT_CONTENT_ROOT = Path(__file__).resolve().parents[3] / "content"
-
-
-def _resolve_content_root(value: Path | None) -> Path:
-    if value is not None:
-        return value
-    if DEFAULT_CONTENT_ROOT.is_dir():
-        return DEFAULT_CONTENT_ROOT
-    return Path.cwd() / "content"
-
-
-def _load_registry(content_root: Path) -> ContentRegistry:
-    registry = ContentRegistry.from_root(content_root)
-    validate_manifest(registry.manifest, content_root)
-    validate_calendar(registry.calendar, localization=registry.localization)
-    validate_balance(registry.balance)
-    validate_map(registry.map, localization=registry.localization)
-    validate_scenario(
-        registry.scenario,
-        registry.map,
-        localization=registry.localization,
-        calendar=registry.calendar_info.calendar,
-    )
-    return registry
 
 
 def _repository(save_dir: Path, registry: ContentRegistry) -> JsonSaveRepository:
@@ -72,7 +41,7 @@ def _era(display_year: int, is_bc: bool) -> str:
 
 
 def _check(content_root: Path, save_dir: Path, seed: int) -> int:
-    registry = _load_registry(content_root)
+    registry = load_validated_registry(content_root)
     calendar = registry.calendar_info.calendar
     repository = _repository(save_dir, registry)
     session = GameSession.new(registry, campaign_seed=seed, saves=repository)
@@ -135,7 +104,7 @@ def _run(
         print("years must be positive")
         return 2
 
-    registry = _load_registry(content_root)
+    registry = load_validated_registry(content_root)
     calendar = registry.calendar_info.calendar
     session = GameSession.new(registry, campaign_seed=seed)
     start_tick = session.state.tick
@@ -204,7 +173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "check":
-        content_root = _resolve_content_root(args.content)
+        content_root = resolve_content_root(args.content)
         seed = args.seed
         if save_dir := args.save_dir:
             return _check(content_root, save_dir, seed)
@@ -212,7 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _check(content_root, Path(temporary), seed)
 
     if args.command == "run":
-        content_root = _resolve_content_root(args.content)
+        content_root = resolve_content_root(args.content)
         return _run(
             content_root,
             args.save_dir,

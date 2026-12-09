@@ -7,16 +7,13 @@ import pytest
 
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.content.view_builder import build_map_view
-from senator_of_rome.presentation.pygame_ui.map_renderer import (
-    MapRenderer,
-    load_ui_font,
-)
+from senator_of_rome.presentation.pygame_ui.fonts import load_ui_font
+from senator_of_rome.presentation.pygame_ui.map_renderer import MapRenderer
 
 CONTENT_ROOT = Path(__file__).resolve().parents[2] / "content"
 
 
-def test_renderer_draws_a_complete_map() -> None:
-    registry = ContentRegistry.from_root(CONTENT_ROOT)
+def _render(registry: ContentRegistry, **flags: object) -> pygame.Surface:
     owners = {row.id: row.controller for row in registry.scenario.provinces}
     view = build_map_view(registry, owners=owners)
     surface = pygame.Surface((view.width, view.height))
@@ -26,7 +23,15 @@ def test_renderer_draws_a_complete_map() -> None:
         title_font=load_ui_font(30),
         label_font=load_ui_font(18),
         small_font=load_ui_font(13),
+        **flags,
     )
+    return surface
+
+
+def test_renderer_draws_a_complete_map() -> None:
+    registry = ContentRegistry.from_root(CONTENT_ROOT)
+    surface = _render(registry)
+    view = build_map_view(registry)
     sea = (22, 35, 47)
     assert surface.get_at((0, 0))[:3] == sea
     painted = sum(
@@ -36,6 +41,28 @@ def test_renderer_draws_a_complete_map() -> None:
         if surface.get_at((x, y))[:3] != sea
     )
     assert painted > 100
+
+
+def test_renderer_can_hide_title_and_legend() -> None:
+    registry = ContentRegistry.from_root(CONTENT_ROOT)
+    full = _render(registry)
+    plain = _render(registry, show_title=False, show_legend=False)
+    assert full.get_at((20, 20)) != plain.get_at((20, 20))
+
+
+def test_renderer_accepts_a_highlighted_province() -> None:
+    registry = ContentRegistry.from_root(CONTENT_ROOT)
+    view = build_map_view(registry)
+    surface = pygame.Surface((view.width, view.height))
+    MapRenderer().render(
+        surface,
+        view,
+        title_font=load_ui_font(30),
+        label_font=load_ui_font(18),
+        small_font=load_ui_font(13),
+        highlight_province=view.provinces[0].id,
+    )
+    assert surface.get_at((0, 0))[:3] == (22, 35, 47)
 
 
 def test_renderer_rejects_wrong_surface_size() -> None:
