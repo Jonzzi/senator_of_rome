@@ -6,7 +6,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
+from senator_of_rome.application.ports.content import InformationRules
+from senator_of_rome.application.resolvers.information import create_fact, deliver_due
 from senator_of_rome.core.events import DomainEvent
+from senator_of_rome.core.ids import EntityKind, EntityRef
 from senator_of_rome.core.rng import RngService
 from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.campaign.state import CampaignState
@@ -100,15 +103,21 @@ class TickPipeline:
 class CampaignSimulation:
     """The campaign's tick simulation.
 
-    Only the scheduler stage exists in this increment: it expires obligations
-    whose deadline has passed. Other domains register their stages as they gain
-    real mechanics.
+    The scheduler stage expires obligations; the information stage turns those
+    domain events into facts and delivers due messages. Other domains register
+    their stages as they gain real mechanics.
     """
 
-    __slots__ = ("_pipeline",)
+    __slots__ = ("_information_rules", "_pipeline")
 
-    def __init__(self) -> None:
-        self._pipeline = TickPipeline((("scheduler", self._run_scheduler),))
+    def __init__(self, information_rules: InformationRules | None = None) -> None:
+        self._information_rules = information_rules
+        self._pipeline = TickPipeline(
+            (
+                ("scheduler", self._run_scheduler),
+                ("information", self._run_information),
+            )
+        )
 
     @property
     def pipeline(self) -> TickPipeline:
@@ -127,4 +136,26 @@ class CampaignSimulation:
                     kind=obligation.kind,
                 )
             )
-        # TODO(info): convert domain events into facts and deliver due messages.
+
+    def _run_information(self, context: TickContext) -> None:
+        for event in context.events:
+            if isinstance(event, ObligationExpired):
+                create_fact(
+                    context.state,
+                    kind="obligation_expired",
+                    tick=context.tick,
+                    subjects=(
+                        EntityRef(
+                            kind=EntityKind.OBLIGATION,
+                            entity_id=event.obligation_id,
+                        ),
+                    ),
+                    data={"obligation_kind": event.kind},
+                )
+        if self._information_rules is not None:
+            deliver_due(
+                context.state,
+                actor_id=context.state.dynasty.player.actor_id,
+                tick=context.tick,
+                rules=self._information_rules,
+            )

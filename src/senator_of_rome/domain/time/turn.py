@@ -46,3 +46,17 @@ class TurnState:
             raise TypeError(f"turn.phase must be a Phase, got {type(self.phase).__name__}")
         if not isinstance(self.finished, bool):
             raise TypeError("turn.finished must be a bool")
+
+    def spend_ap(self, amount: int) -> None:
+        """Spend action points, rejecting an unaffordable cost."""
+        cost = require_int(amount, field="turn.spend_ap")
+        if cost < 0:
+            raise ValueError(f"turn.spend_ap must be non-negative, got {cost}")
+        if cost > self.ap_remaining:
+            raise ValueError(f"not enough action points: need {cost}, have {self.ap_remaining}")
+        self.ap_remaining -= cost
+
+    def adjust_ap(self, delta: int) -> None:
+        """Shift remaining AP, clamping to the current turn's total."""
+        amount = require_int(delta, field="turn.adjust_ap")
+        self.ap_remaining = max(0, min(self.ap_total, self.ap_remaining + amount))

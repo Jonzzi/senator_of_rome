@@ -8,30 +8,142 @@ from pathlib import Path
 from types import MappingProxyType
 
 from senator_of_rome.application.ports.content import (
+    ActionDefinition,
+    AdjustApEffect,
     CalendarInfo,
+    ClaimTemplate,
+    CreateFactEffect,
+    CreateObligationEffect,
+    Effect,
+    InformationRules,
+    LetterTopicDefinition,
+    MessageDefinition,
+    QueueMessageEffect,
+    ReplyDefinition,
     ScenarioStart,
     TurnRules,
 )
 from senator_of_rome.application.views.map_view import MapView
 from senator_of_rome.content.loader import (
     ContentError,
+    load_actions,
     load_balance,
     load_calendar,
+    load_letters,
     load_localization,
     load_manifest,
     load_map,
+    load_messages,
     load_scenario,
 )
 from senator_of_rome.content.schema import (
+    ActionDocument,
+    ActionSpec,
     BalanceDocument,
     CalendarDocument,
+    ClaimTemplateSpec,
+    EffectSpec,
+    LetterDocument,
+    LetterTopicSpec,
     ManifestDocument,
     MapDocument,
+    MessageDocument,
+    MessageSpec,
     ScenarioDocument,
 )
-from senator_of_rome.core.ids import ScenarioId
+from senator_of_rome.core.ids import EntityRef, ScenarioId
 from senator_of_rome.core.time import CampaignCalendar
 from senator_of_rome.domain.dynasty.life_stage import LifeStage
+from senator_of_rome.domain.information.claims import ClaimDisplay, ClaimTruth
+from senator_of_rome.domain.information.facts import Secrecy
+from senator_of_rome.domain.information.messages import (
+    Channel,
+    DeliveryMode,
+    MessageCategory,
+)
+from senator_of_rome.domain.time.turn import Phase
+
+
+def _effect_from_spec(spec: EffectSpec) -> Effect:
+    """Convert one validated effect spec into its application DTO."""
+    if spec.type == "create_obligation":
+        return CreateObligationEffect(kind=spec.kind, due_in_ticks=spec.due_in_ticks)
+    if spec.type == "create_fact":
+        return CreateFactEffect(
+            kind=spec.kind,
+            subjects=tuple(
+                EntityRef(kind=subject.kind, entity_id=subject.id) for subject in spec.subjects
+            ),
+            data=dict(spec.data),
+            secrecy=Secrecy(spec.secrecy),
+        )
+    if spec.type == "queue_message":
+        return QueueMessageEffect(
+            message_id=spec.message_id,
+            delay_ticks=spec.delay_ticks,
+            recipient=spec.recipient,
+        )
+    return AdjustApEffect(delta=spec.delta)
+
+
+def _claim_from_spec(spec: ClaimTemplateSpec) -> ClaimTemplate:
+    """Convert a validated claim template into its application DTO."""
+    return ClaimTemplate(
+        statement_key=spec.statement_key,
+        truth=ClaimTruth(spec.truth),
+        secrecy=Secrecy(spec.secrecy),
+        display=ClaimDisplay(spec.display),
+        subjects=tuple(
+            EntityRef(kind=subject.kind, entity_id=subject.id) for subject in spec.subjects
+        ),
+        data=dict(spec.data),
+        fact_kind=spec.fact_kind,
+        fact_data=dict(spec.fact_data),
+    )
+
+
+def _message_from_spec(spec: MessageSpec) -> MessageDefinition:
+    """Convert a validated message spec into its application DTO."""
+    return MessageDefinition(
+        id=spec.id,
+        category=MessageCategory(spec.category),
+        channel=Channel(spec.channel),
+        delivery=DeliveryMode(spec.delivery),
+        claim=_claim_from_spec(spec.claim),
+        replies=tuple(
+            ReplyDefinition(
+                id=reply.id,
+                cost_ap=reply.cost_ap,
+                effects=tuple(_effect_from_spec(effect) for effect in reply.effects),
+            )
+            for reply in spec.replies
+        ),
+        sender_id=spec.sender,
+        urgency=spec.urgency,
+        importance=spec.importance,
+        reliability=spec.reliability,
+    )
+
+
+def _action_from_spec(spec: ActionSpec) -> ActionDefinition:
+    """Convert a validated action spec into its application DTO."""
+    return ActionDefinition(
+        id=spec.id,
+        phase=Phase(spec.phase),
+        cost_ap=spec.cost_ap,
+        effects=tuple(_effect_from_spec(effect) for effect in spec.effects),
+    )
+
+
+def _letter_from_spec(spec: LetterTopicSpec) -> LetterTopicDefinition:
+    """Convert a validated letter topic into its application DTO."""
+    return LetterTopicDefinition(
+        id=spec.id,
+        recipient_id=spec.recipient,
+        cost_ap=spec.cost_ap,
+        reply_message_id=spec.reply_message,
+        reply_delay_ticks=spec.reply_delay_ticks,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +161,9 @@ class ContentRegistry:
     manifest: ManifestDocument
     calendar: CalendarDocument
     balance: BalanceDocument
+    messages: MessageDocument
+    actions: ActionDocument
+    letters: LetterDocument
 
     @classmethod
     def from_root(
@@ -67,6 +182,9 @@ class ContentRegistry:
             manifest=load_manifest(root / "manifest.yaml"),
             calendar=load_calendar(root / "core" / "calendar.yaml"),
             balance=load_balance(root / "core" / "balance.yaml"),
+            messages=load_messages(root / "messages" / "core.yaml"),
+            actions=load_actions(root / "actions" / "core.yaml"),
+            letters=load_letters(root / "letters" / "core.yaml"),
         )
 
     @property
@@ -108,6 +226,52 @@ class ContentRegistry:
             default_life_stage=LifeStage(turn.default_life_stage),
             skip_personal_stress=turn.skip_personal_stress,
         )
+
+    @property
+    def information_rules(self) -> InformationRules:
+        """Message queue coefficients from ``balance.yaml``."""
+        information = self.balance.information
+        return InformationRules(
+            queue_limit=information.queue_limit,
+            history_limit=information.history_limit,
+            priority_urgency_weight=information.priority_urgency_weight,
+            priority_importance_weight=information.priority_importance_weight,
+            quantity_low_max=information.quantity_low_max,
+            quantity_high_min=information.quantity_high_min,
+        )
+
+    def message_definitions(self) -> tuple[MessageDefinition, ...]:
+        """All message definitions in file order."""
+        return tuple(_message_from_spec(spec) for spec in self.messages.messages)
+
+    def message_definition(self, message_id: str) -> MessageDefinition:
+        """Return one message definition or raise ``KeyError``."""
+        for spec in self.messages.messages:
+            if spec.id == message_id:
+                return _message_from_spec(spec)
+        raise KeyError(f"unknown message definition: {message_id!r}")
+
+    def action_definitions(self) -> tuple[ActionDefinition, ...]:
+        """All action definitions in file order."""
+        return tuple(_action_from_spec(spec) for spec in self.actions.actions)
+
+    def action_definition(self, action_id: str) -> ActionDefinition:
+        """Return one action definition or raise ``KeyError``."""
+        for spec in self.actions.actions:
+            if spec.id == action_id:
+                return _action_from_spec(spec)
+        raise KeyError(f"unknown action definition: {action_id!r}")
+
+    def letter_topics(self) -> tuple[LetterTopicDefinition, ...]:
+        """All letter topics in file order."""
+        return tuple(_letter_from_spec(spec) for spec in self.letters.topics)
+
+    def letter_topic(self, topic_id: str) -> LetterTopicDefinition:
+        """Return one letter topic or raise ``KeyError``."""
+        for spec in self.letters.topics:
+            if spec.id == topic_id:
+                return _letter_from_spec(spec)
+        raise KeyError(f"unknown letter topic: {topic_id!r}")
 
     def scenario_start(self) -> ScenarioStart:
         """Convert the scenario document into an application DTO."""

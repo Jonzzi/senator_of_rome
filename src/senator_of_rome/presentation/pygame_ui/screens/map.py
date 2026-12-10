@@ -15,6 +15,9 @@ from senator_of_rome.presentation.pygame_ui.theme import (
     SCREEN_WIDTH,
     TOP_BAR_HEIGHT,
 )
+from senator_of_rome.presentation.pygame_ui.top_bar import (
+    draw_top_bar as draw_shared_top_bar,
+)
 from senator_of_rome.presentation.pygame_ui.widgets import Button, Tooltip, draw_panel
 
 _PAUSE_WIDTH = 560
@@ -30,6 +33,7 @@ _FINISHED_BUTTON_WIDTH = 360
 _ACTION_BUTTON_WIDTH = 240
 _END_TURN_BUTTON_WIDTH = 200
 _MENU_BUTTON_WIDTH = 120
+_LETTERS_BUTTON_WIDTH = 200
 _ACTION_GAP = 12
 
 
@@ -42,6 +46,12 @@ class MapScreen(Screen):
         menu_x = SCREEN_WIDTH - MARGIN - _MENU_BUTTON_WIDTH
         end_turn_x = menu_x - _ACTION_GAP - _END_TURN_BUTTON_WIDTH
         advance_x = end_turn_x - _ACTION_GAP - _ACTION_BUTTON_WIDTH
+        letters_x = advance_x - _ACTION_GAP - _LETTERS_BUTTON_WIDTH
+        self._letters_button = Button(
+            pygame.Rect(letters_x, action_y, _LETTERS_BUTTON_WIDTH, BUTTON_HEIGHT),
+            "",
+            "desk",
+        )
         self._buttons = (
             Button(
                 pygame.Rect(advance_x, action_y, _ACTION_BUTTON_WIDTH, BUTTON_HEIGHT),
@@ -127,7 +137,9 @@ class MapScreen(Screen):
         view = controller.view
         if self._paused or view.campaign_finished:
             return
-        if key == pygame.K_SPACE and view.can_advance_phase:
+        if key == pygame.K_l:
+            controller.open_desk()
+        elif key == pygame.K_SPACE and view.can_advance_phase:
             controller.advance_phase()
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and view.can_end_turn:
             controller.end_turn()
@@ -147,6 +159,8 @@ class MapScreen(Screen):
             if button.hit(position):
                 self._activate_action(button.action, controller)
                 return
+        if self._letters_button.hit(position):
+            controller.open_desk()
 
     def _activate_action(self, action: str, controller: UiController) -> None:
         view = controller.view
@@ -181,7 +195,9 @@ class MapScreen(Screen):
     def _pointer_over_ui(self, position: tuple[int, int]) -> bool:
         if position[1] <= TOP_BAR_HEIGHT:
             return True
-        return any(button.rect.collidepoint(position) for button in self._buttons)
+        return any(button.rect.collidepoint(position) for button in self._buttons) or (
+            self._letters_button.rect.collidepoint(position)
+        )
 
     def draw(
         self,
@@ -214,8 +230,14 @@ class MapScreen(Screen):
         self._buttons[2].label = controller.text("ui.action.menu")
         self._buttons[0].enabled = view.can_advance_phase
         self._buttons[1].enabled = view.can_end_turn
+        self._letters_button.label = (
+            controller.text("ui.map.desk").format(count=view.unread_letters)
+            if view.unread_letters
+            else controller.text("ui.map.desk_empty")
+        )
         for button in self._buttons:
             button.draw(surface, fonts, theme, self._mouse_pos)
+        self._letters_button.draw(surface, fonts, theme, self._mouse_pos)
 
         if self._paused:
             self._draw_pause(surface, controller)
@@ -223,55 +245,7 @@ class MapScreen(Screen):
             self._draw_tooltip(surface, controller)
 
     def _draw_top_bar(self, surface: pygame.Surface, controller: UiController) -> None:
-        view = controller.view
-        fonts = controller.fonts
-        theme = controller.theme
-        draw_panel(
-            surface,
-            pygame.Rect(0, 0, SCREEN_WIDTH, TOP_BAR_HEIGHT),
-            theme.panel,
-        )
-        pygame.draw.line(
-            surface,
-            theme.accent,
-            (0, TOP_BAR_HEIGHT - 1),
-            (SCREEN_WIDTH, TOP_BAR_HEIGHT - 1),
-            1,
-        )
-
-        name = fonts.heading.render(view.player_name, True, theme.text)
-        surface.blit(name, (MARGIN, 4))
-        stage = fonts.small.render(view.life_stage_name, True, theme.text_muted)
-        surface.blit(stage, (MARGIN, 40))
-
-        draw_text_centered(
-            surface,
-            [view.date.label],
-            fonts.body,
-            theme.text,
-            (SCREEN_WIDTH // 2, TOP_BAR_HEIGHT // 2),
-        )
-
-        status = controller.text("ui.topbar.status").format(
-            turn=controller.text("ui.topbar.turn_format").format(
-                label=view.turn_label,
-                index=view.turn_index,
-            ),
-            phase=controller.text("ui.topbar.phase_format").format(phase=view.phase_name),
-            ap=controller.text("ui.topbar.ap_format").format(
-                label=view.ap_label,
-                remaining=view.ap_remaining,
-                total=view.ap_total,
-            ),
-        )
-        status_image = fonts.small.render(status, True, theme.text)
-        surface.blit(
-            status_image,
-            (
-                SCREEN_WIDTH - MARGIN - status_image.get_width(),
-                (TOP_BAR_HEIGHT - status_image.get_height()) // 2,
-            ),
-        )
+        draw_shared_top_bar(surface, controller)
 
     def _draw_tooltip(self, surface: pygame.Surface, controller: UiController) -> None:
         view = controller.view

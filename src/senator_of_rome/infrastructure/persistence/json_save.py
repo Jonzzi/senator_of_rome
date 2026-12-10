@@ -32,6 +32,12 @@ from senator_of_rome.infrastructure.persistence.envelope import (
     SaveDate,
     SaveEnvelope,
 )
+from senator_of_rome.infrastructure.persistence.migrations import (
+    MigrationError,
+    can_migrate,
+    migrate_state,
+    verify_legacy_hash,
+)
 from senator_of_rome.infrastructure.persistence.paths import SavePaths
 from senator_of_rome.infrastructure.persistence.state_codec import (
     StateDecodeError,
@@ -105,20 +111,42 @@ class JsonSaveRepository:
 
         self._require_compatible(envelope, path)
 
+        migrated = envelope.schema_version != self._schema_version
+        if migrated:
+            try:
+                verify_legacy_hash(
+                    envelope.state,
+                    envelope.state_hash,
+                    from_schema=envelope.schema_version,
+                )
+            except MigrationError as exc:
+                raise SaveHashMismatch(f"save {path}: {exc}") from exc
+            try:
+                payload = migrate_state(
+                    envelope.state,
+                    from_schema=envelope.schema_version,
+                    to_schema=self._schema_version,
+                )
+            except MigrationError as exc:
+                raise SaveIncompatible(f"save {path} cannot be migrated: {exc}") from exc
+        else:
+            payload = envelope.state
+
         try:
-            state = decode_state(envelope.state)
+            state = decode_state(payload)
         except StateDecodeError as exc:
             raise SaveCorrupted(f"save {path} has invalid state: {exc}") from exc
         except (TypeError, ValueError) as exc:
             raise SaveCorrupted(f"save {path} has invalid state: {exc}") from exc
 
         self._check_mirror(envelope, state, path)
-        actual_hash = state_hash(state)
-        if actual_hash != envelope.state_hash:
-            raise SaveHashMismatch(
-                f"save {path} state hash mismatch: stored {envelope.state_hash}, "
-                f"actual {actual_hash}"
-            )
+        if not migrated:
+            actual_hash = state_hash(state)
+            if actual_hash != envelope.state_hash:
+                raise SaveHashMismatch(
+                    f"save {path} state hash mismatch: stored {envelope.state_hash}, "
+                    f"actual {actual_hash}"
+                )
         try:
             journal = tuple(
                 JournalEntry.from_dict(record, field=f"journal[{index}]")
@@ -265,10 +293,13 @@ class JsonSaveRepository:
                 f"save {path} content_version {envelope.content_version!r} does not match "
                 f"current content_version {self._content_version!r}"
             )
-        if envelope.schema_version != self._schema_version:
+        if envelope.schema_version != self._schema_version and not can_migrate(
+            envelope.schema_version,
+            self._schema_version,
+        ):
             raise SaveIncompatible(
-                f"save {path} schema_version {envelope.schema_version} does not match "
-                f"current schema_version {self._schema_version}"
+                f"save {path} schema_version {envelope.schema_version} cannot be "
+                f"migrated to {self._schema_version}"
             )
 
     def _check_mirror(

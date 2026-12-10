@@ -7,10 +7,14 @@ from dataclasses import dataclass, field, replace
 from senator_of_rome.application.campaign_factory import create_campaign
 from senator_of_rome.application.commands import (
     AdvancePhaseHandler,
+    AnswerMessageHandler,
     Command,
     CommandBus,
     CommandResult,
     EndTurnHandler,
+    PerformActionHandler,
+    ReadMessageHandler,
+    WriteLetterHandler,
 )
 from senator_of_rome.application.journal import JournalEntry
 from senator_of_rome.application.ports.content import ContentPort
@@ -166,10 +170,12 @@ class GameSession:
         self._journal = tuple(journal)
         self._rng = RngService(state.meta.campaign_seed)
         self._rng.restore(state.rng_streams)
+        information_rules = self.content.information_rules
         engine = TurnEngine(
             self.content.turn_rules,
             self.content.calendar_info.calendar,
-            CampaignSimulation(),
+            CampaignSimulation(information_rules),
+            information_rules,
         )
         self._bus = CommandBus(
             self.content,
@@ -177,6 +183,10 @@ class GameSession:
             (
                 AdvancePhaseHandler(engine),
                 EndTurnHandler(engine, self._rng),
+                ReadMessageHandler(),
+                AnswerMessageHandler(self.content, information_rules),
+                WriteLetterHandler(self.content, information_rules),
+                PerformActionHandler(self.content, information_rules),
             ),
             self._journal,
         )

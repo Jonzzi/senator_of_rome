@@ -6,7 +6,15 @@ from collections.abc import Callable
 
 import pygame
 
-from senator_of_rome.application.commands import AdvancePhase, CommandResult, EndTurn
+from senator_of_rome.application.commands import (
+    AdvancePhase,
+    AnswerMessage,
+    CommandResult,
+    EndTurn,
+    PerformAction,
+    ReadMessage,
+    WriteLetter,
+)
 from senator_of_rome.application.game_session import GameSession
 from senator_of_rome.application.ports.saves import SaveError, SaveSlot, SaveSlotKind
 from senator_of_rome.application.ports.text import TextPort
@@ -19,6 +27,7 @@ from senator_of_rome.presentation.pygame_ui.display import (
 )
 from senator_of_rome.presentation.pygame_ui.fonts import Fonts, load_fonts
 from senator_of_rome.presentation.pygame_ui.screens import (
+    DeskScreen,
     MapScreen,
     Screen,
     StartScreen,
@@ -166,14 +175,51 @@ class PygameApp:
         self._refresh_view()
         self._toast_key("ui.save.loaded")
 
+    def open_desk(self) -> None:
+        self._show_screen(DeskScreen())
+
+    def close_desk(self) -> None:
+        self._show_screen(MapScreen())
+
+    def read_message(self, message_id: str) -> None:
+        self._apply_result(
+            self._session.execute(ReadMessage(message_id)),
+            success_key="ui.toast.message_read",
+        )
+
+    def answer_message(self, message_id: str, option_id: str) -> None:
+        self._apply_result(
+            self._session.execute(AnswerMessage(message_id, option_id)),
+            success_key="ui.toast.message_answered",
+        )
+
+    def write_letter(self, topic_id: str) -> None:
+        self._apply_result(
+            self._session.execute(WriteLetter(topic_id)),
+            success_key="ui.toast.letter_sent",
+        )
+
+    def perform_action(self, action_id: str) -> None:
+        self._apply_result(
+            self._session.execute(PerformAction(action_id)),
+            success_key="ui.toast.action_done",
+        )
+
     # -- Internals --------------------------------------------------------
 
-    def _apply_result(self, result: CommandResult) -> None:
+    def _apply_result(
+        self,
+        result: CommandResult,
+        *,
+        success_key: str | None = None,
+    ) -> None:
         self._view = result.view
         if result.error is not None:
             self._toast_error(result.error)
         elif result.warning is not None:
             self._toast_error(result.warning)
+        elif success_key is not None:
+            self._toast_key(success_key)
 
     def _show_screen(self, screen: Screen) -> None:
         self._screen = screen

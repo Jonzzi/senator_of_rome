@@ -1,0 +1,60 @@
+# TODO(content): test-only message definitions. Replace with authored content.
+format: 1
+messages:
+  - id: test_harvest_report
+    category: economic
+    channel: clientela
+    delivery: letter
+    sender: test_senator
+    urgency: 2
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.test_harvest_report.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+      subjects:
+        - kind: province
+          id: ostia
+      data:
+        harvest: low
+    replies:
+      - id: thanks
+        cost_ap: 0
+        effects:
+          - type: create_obligation
+            kind: thank_test_senator
+            due_in_ticks: 4
+      - id: ignore
+        cost_ap: 0
+  - id: test_harvest_rumor
+    category: rumor
+    channel: public_life
+    delivery: rumor
+    urgency: 1
+    importance: 1
+    reliability: 1
+    claim:
+      statement_key: message.test_harvest_rumor.text
+      truth: "false"
+      secrecy: public
+      display: verbal
+      subjects:
+        - kind: province
+          id: ostia
+    replies: []
+  - id: test_harvest_reply
+    category: personal
+    channel: amicitia
+    delivery: letter
+    sender: test_senator
+    urgency: 1
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.test_harvest_reply.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+    replies: []

@@ -6,7 +6,8 @@ will populate this slice. The interface is real so saves already carry it.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from senator_of_rome.core._validation import require_int
@@ -50,6 +51,7 @@ class ObligationsState:
     """All obligations known to the simulation."""
 
     entries: tuple[Obligation, ...] = ()
+    sequences: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         seen: set[str] = set()
@@ -59,6 +61,31 @@ class ObligationsState:
             if entry.id in seen:
                 raise ValueError(f"duplicate obligation id: {entry.id}")
             seen.add(entry.id)
+        if not isinstance(self.sequences, Mapping):
+            raise TypeError("obligations.sequences must be a mapping")
+        sequences: dict[str, int] = {}
+        for prefix, counter in self.sequences.items():
+            name = require_id(prefix, field="obligations.sequences.key")
+            number = require_int(counter, field=f"obligations.sequences[{name}]")
+            if number < 0:
+                raise ValueError(f"obligations.sequences[{name}] must be non-negative")
+            sequences[name] = number
+        self.sequences = sequences
+
+    def next_id(self, prefix: str = "ob") -> str:
+        """Return the next deterministic obligation id."""
+        name = require_id(prefix, field="obligations.next_id.prefix")
+        number = self.sequences.get(name, 0) + 1
+        self.sequences[name] = number
+        return f"{name}_{number:06d}"
+
+    def add(self, entry: Obligation) -> None:
+        """Append a new obligation."""
+        if not isinstance(entry, Obligation):
+            raise TypeError("obligations.entries must contain Obligation values")
+        if any(existing.id == entry.id for existing in self.entries):
+            raise ValueError(f"duplicate obligation id: {entry.id}")
+        self.entries = (*self.entries, entry)
 
     def expire_due(self, tick: Tick) -> tuple[Obligation, ...]:
         """Expire open obligations whose due tick has passed.

@@ -24,6 +24,57 @@ class CampaignDateView:
 
 
 @dataclass(frozen=True, slots=True)
+class ReplyOptionView:
+    """One localized reply option the player may choose."""
+
+    id: str
+    label: str
+    cost_ap: int
+    ap_label: str
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LetterView:
+    """One message as the player perceives it."""
+
+    id: str
+    sender: str
+    category: str
+    channel: str
+    text: str
+    status: str
+    unread: bool
+    can_read: bool
+    replies: tuple[ReplyOptionView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ActionView:
+    """One content action available on the senator's desk."""
+
+    id: str
+    name: str
+    description: str
+    cost_ap: int
+    ap_label: str
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LetterTopicView:
+    """One letter topic the player may write about."""
+
+    id: str
+    name: str
+    description: str
+    recipient: str
+    cost_ap: int
+    ap_label: str
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerView:
     """Everything the player-facing UI may draw for one campaign frame."""
 
@@ -42,3 +93,7 @@ class PlayerView:
     can_advance_phase: bool
     can_end_turn: bool
     map: MapView
+    letters: tuple[LetterView, ...] = ()
+    actions: tuple[ActionView, ...] = ()
+    letter_topics: tuple[LetterTopicView, ...] = ()
+    unread_letters: int = 0

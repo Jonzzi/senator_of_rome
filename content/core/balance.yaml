@@ -12,3 +12,11 @@ turn:
     cursus: 2
     full: 1
   skip_personal_stress: 1
+# Message pipeline. TODO(balance): tune against 400-year campaign metrics.
+information:
+  queue_limit: 5
+  history_limit: 40
+  priority_urgency_weight: 10
+  priority_importance_weight: 1
+  quantity_low_max: 2
+  quantity_high_min: 8

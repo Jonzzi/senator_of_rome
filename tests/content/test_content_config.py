@@ -17,6 +17,7 @@ from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.content.validation import (
     validate_balance,
     validate_calendar,
+    validate_information,
     validate_manifest,
     validate_map,
     validate_scenario,
@@ -28,12 +29,15 @@ from senator_of_rome.domain.dynasty.life_stage import LifeStage
 def test_manifest_pins_versions_and_lists_loaded_files(content_root: Path) -> None:
     manifest = load_manifest(content_root / "manifest.yaml")
     assert manifest.content_version == "0.1.0"
-    assert manifest.schema_version == 2
+    assert manifest.schema_version == 3
     assert {
         "core/calendar.yaml",
         "core/balance.yaml",
         "core/map.yaml",
         "scenarios/start_300bc.yaml",
+        "messages/core.yaml",
+        "actions/core.yaml",
+        "letters/core.yaml",
         "localization/ru.yaml",
     } <= set(manifest.files)
     validate_manifest(manifest, content_root)
@@ -74,7 +78,7 @@ def test_balance_defines_turn_coefficients(content_root: Path) -> None:
 
 def test_registry_exposes_application_contract(registry: ContentRegistry) -> None:
     assert registry.content_version == "0.1.0"
-    assert registry.schema_version == 2
+    assert registry.schema_version == 3
 
     calendar_info = registry.calendar_info
     assert calendar_info.calendar.total_ticks == 9600
@@ -112,6 +116,13 @@ def test_all_content_passes_cross_document_validation(
         registry.map,
         localization=registry.localization,
         calendar=registry.calendar_info.calendar,
+    )
+    validate_information(
+        registry.messages,
+        registry.actions,
+        registry.letters,
+        balance=registry.balance,
+        localization=registry.localization,
     )
 
     map_document = load_map(content_root / "core" / "map.yaml")

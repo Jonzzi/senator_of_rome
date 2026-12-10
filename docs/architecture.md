@@ -306,8 +306,11 @@ PlayerView
 
 В инкременте 1 реализован минимальный `PlayerView`: `campaign_id`,
 локализованное имя технического игрока, `life_stage`, дата, номер и фаза хода,
-ОД, подписи верхней панели и `MapView` из знаний активного актора. Остальные
-разделы добавляются вместе с доменами.
+ОД, подписи верхней панели и `MapView` из знаний активного актора. Инкремент 3
+добавил команды и журнал, инкремент 4 — `letters`, `unread_letters`, `actions`
+и `letter_topics`. Сообщения проходят через `Claim` и восприятие; UI получает
+только локализованный текст и подписи. Остальные разделы добавляются вместе с
+доменами.
 
 Требования:
 
@@ -618,7 +621,8 @@ effects:
 - `GameSession` синхронизирует `state.rng_streams` с живым `RngService` перед
   расчётом hash и после успешной команды, поэтому save/load продолжает ту же
   последовательность.
-- `schema_version` поднят до 2; миграции v1 → v2 нет до релиза.
+- `schema_version` поднят до 2; миграции v1 → v2 нет до релиза. (Инкремент 4
+  поднял схему до 3; см. 16.3 и ADR-0016.)
 
 ---
 
@@ -741,6 +745,51 @@ NPC AI использует только `Belief`. Игрок — тоже, че
 - LLM не создаёт новые `Fact`/`Claim`.
 - Ответ валидируется: все `used_claim_ids` входят в разрешённый набор.
 - При нарушении — fallback на шаблон, запись в лог, без изменения состояния.
+
+### 8.13. Реализация инкремента 4
+
+Инкремент 4 реализовал сквозной конвейер без полного контента и NPC:
+
+- Домен `domain/information/`: `Fact`, `Claim`, `Belief`, `Message`,
+  `Secret`, `Investigation`, `InformationState`, `KnowledgeState`.
+  Фактическая форма полей: `Fact(kind, tick, subjects, data, secrecy)`,
+  `Claim(statement_key, subjects, data, truth, secrecy, display, created_tick)`,
+  `Message(kind, category, sender, recipient, channel, delivery, claim_ids,
+  created_tick, deliver_tick, urgency, importance, reliability, status)`.
+  Отдельного поля `distortion` нет: искажение выражается отличием `Claim.data`
+  от `Fact.data` и значением `truth`.
+- Статусы сообщений: `scheduled`, `queued`, `read`, `answered`, `lost`.
+  Это уточняет эскиз из 8.6; маппинг старых `new`/`ignored`/`expired` не
+  вводится, потому что сейвов с ними не существует.
+- Шесть каналов и `DeliveryMode` (`letter`, `rumor`, `personal`, `public`)
+  реализованы как enum; доступность каналов по статусу/локации появится
+  вместе с NPC и картой знаний.
+- `InformationState` проверяет ссылки, дубликаты и монотонные ID-счётчики.
+  ID вида `fact_000001`/`claim_000001`/`msg_000001` детерминированы и входят
+  в `state_hash`.
+- Очередь — 5 непрочитанных; приоритет и порядок доставки заданы в
+  `balance.yaml` (`information.*`). Переполнение остаётся `scheduled` и
+  повторяется на следующем тике.
+- `deliver_due` вызывается в `begin_turn`, после immediate-эффектов и в стадии
+  `information` тикового конвейера. `end_turn` обрезает только историю
+  `answered`/`lost` по `history_limit`.
+- Восприятие: `exact`, `verbal`, `hidden`; `render_claim_text` подставляет
+  локализованные значения в шаблон. `PlayerView` не содержит truth-полей,
+  срочности и достоверности.
+- Контент: `content/messages/core.yaml`, `content/actions/core.yaml`,
+  `content/letters/core.yaml`; эффекты `create_obligation`, `create_fact`,
+  `queue_message`, `adjust_ap`; команды `ReadMessage`, `AnswerMessage`,
+  `WriteLetter`, `PerformAction`.
+- `WriteLetter` принимает только `topic_id`; получатель, стоимость и ответ
+  задаются контентом.
+- UI: `DeskScreen` с письмами, ответами, действиями и темами писем; общая
+  верхняя панель в `top_bar.py`; открытие с карты по `L`.
+- Тестовый контент (`test_*`, `consult_rumors`) загружается в обычную игру и
+  помечен `TODO(content)`.
+
+Не реализовано: 68 шаблонов, генератор слухов, NPC beliefs/AI, движок
+расследований, дедлайны и авторазрешение писем, LLM. Решение и границы —
+ADR-0015; формат сейва — ADR-0016.
 
 ---
 
@@ -1212,7 +1261,7 @@ RuleSet (эффективные правила)
 ```json
 {
   "format": "senator_of_rome.save",
-  "schema_version": 2,
+  "schema_version": 3,
   "content_version": "0.1.0",
   "game_version": "0.1.0",
   "campaign_id": "campaign_<24 hex>",
@@ -1245,6 +1294,9 @@ RuleSet (эффективные правила)
 - `state` — полный `CampaignState`, включая `state.meta`; верхнеуровневые поля —
   конверт и индекс для инструментов. Зеркальные значения (`campaign_id`,
   `campaign_seed`, `turn`, `date`) должны совпадать и проверяются при загрузке.
+- `state.information` содержит `facts`, `claims`, `beliefs`, `messages`,
+  `secrets`, `investigations`, `sequences`; `state.obligations` содержит
+  `sequences`. Формат — схема 3 (ADR-0016).
 - `saved_at` — системное время только в конверте, не в игровом состоянии и не в hash.
 - Загрузка проверяет Pydantic-схему конверта, доменные инварианты, зеркала и
   пересчитанный `state_hash`; ошибки типизированы и имеют ключ локализации.
@@ -1256,18 +1308,24 @@ RuleSet (эффективные правила)
   `SENATOR_OF_ROME_SAVE_DIR`. Слоты: `quicksave.json`,
   `autosave_0.json`..`autosave_2.json`, `manual_1.json`..`manual_99.json`.
 - JSON с `indent=2` для читаемости; хэш считается по компактной канонической форме.
-- MVP требует точного совпадения `content_version` и `schema_version`; старые
-  сейвы отклоняются до появления цепочки миграций.
+- `content_version` должен совпадать точно. Схема 3 читается и пишется как есть;
+  схема 2 мигрирует в 3 при чтении; схема 1 и схемы из будущего отклоняются.
 - Размер сейва контролируется retention; при росте > целевого — переход на msgpack/zstd (новый ADR).
 
 ### 16.4. Миграции
 
 - `schema_version` — целое, увеличивается при изменении структуры.
-- Миграции: `migrations/v1_to_v2.py` и т.д.; цепочка до текущей версии.
-- Сейв новее игры → понятная ошибка, не загружать.
-- Сейв старше → мигрировать, проверить инварианты, пересчитать hash.
-- `content_version` несовпадение → предупреждение; отсутствующие ID → ошибка с перечнем.
-- Миграции покрыты тестами на фикстурах старых сейвов.
+- Цепочка живёт в `infrastructure/persistence/migrations.py` как чистые
+  функции над сырым JSON; доменный кодек видит только текущую форму.
+- Реализована миграция v2 → v3 (ADR-0016): добавляет поля `information.*` и
+  `obligations.sequences`, поднимает `meta.schema_version`.
+- Сейв новее игры → `SaveIncompatible`, не загружать.
+- Сейв старше → проверить hash по исходному payload, мигрировать, декодировать
+  и проверить инварианты. Hash мигрированного payload не сравнивается со старым.
+- Схема 1 не мигрирует и отклоняется: инкремент 1 не выпускался.
+- `content_version` несовпадение → `SaveIncompatible`; отсутствующие ID →
+  ошибка с перечнем (после появления пользовательского контента).
+- Миграции покрыты тестами на сгенерированных фикстурах старых сейвов.
 
 ### 16.5. Replay и отладка
 
@@ -1495,6 +1553,24 @@ MapRenderer.render(surface, view, ...)
 - Surface обязан быть **1920×1080**, иначе `ValueError`; UI не масштабируется.
 - Шрифт проверяется на кириллицу; при отсутствии подходящего системного шрифта используется fallback. `TODO(font)`: встроить лицензированный кириллический шрифт, чтобы fallback не показывал квадраты.
 - `tools/mapgen/render_preview.py` собирает стартовый `MapView` и сохраняет `build/mapgen/game_preview.png`.
+
+### 18.8. Экран стола (инкремент 4)
+
+```
+MapScreen ──(L / «Письма (N)»)──► DeskScreen ──(Esc / «Закрыть»)──► MapScreen
+```
+
+- `DeskScreen` показывает письма (`queued`, `read`, `answered`), варианты
+  ответа, доступные в текущей фазе действия и темы писем.
+- Непрочитанное письмо читается кликом по строке; ответ отправляется кнопкой
+  варианта и списывает ОД. Отключённые варианты не выполняются.
+- Экран получает только `PlayerView`; тексты, названия действий и причины
+  недоступности уже локализованы. UI не читает `InformationState`.
+- Общая верхняя панель вынесена в `presentation/pygame_ui/top_bar.py`.
+- Ошибки команд показываются тостами, успехи — `ui.toast.*`; экран остаётся
+  работоспособным при пустом столе и отклонённой команде.
+- Полноценного `ScreenManager` по-прежнему нет: `PygameApp` хранит текущий
+  экран и переключает его прямыми методами.
 
 ---
 
@@ -1818,7 +1894,7 @@ python -m senator_of_rome.simlab run --seed 42 --years 400 --policy heuristic
 - обновлены ADR/документация;
 - отчёт: что сделано, как проверено, допущения, долги.
 
-### 22.4. Текущее состояние: ядро кампании, ходовой цикл и Pygame-оболочка (2026-12-09)
+### 22.4. Предыдущее состояние: ядро кампании, ходовой цикл и Pygame-оболочка (2026-12-09)
 
 Карта:
 
@@ -1856,6 +1932,56 @@ UI:
 - Пока нет: контентных команд/`ActionDefinition`, экранов Desk/Letters/Сената/
   армии/экономики/семьи/хроники, ручных слотов сохранения, настроек и
   dev-overlay, миграций сейвов, доменных механик (кроме истечения обязательств).
+
+### 22.5. Текущее состояние: информация, стол и schema 3 (2026-12-10)
+
+Информация:
+
+- `domain/information/`: `Fact`, `Claim`, `Belief`, `Message`, `Secret`,
+  `Investigation`, `InformationState`, `KnowledgeState`; проверки ссылок,
+  дубликатов и жизненного цикла сообщений.
+- Детерминированные ID через `InformationState.sequences` и
+  `ObligationsState.sequences`; очереди, приоритеты и лимит истории — из
+  `balance.yaml`.
+- `application/resolvers/information.py`: создание фактов, планирование,
+  доставка по приоритету; `application/resolvers/effects.py`: precheck и
+  применение четырёх типов эффектов; `application/perception.py`: точное,
+  словесное и скрытое восприятие.
+- Команды `ReadMessage`, `AnswerMessage`, `WriteLetter`, `PerformAction`;
+  журнал и `PlayerView` обновляются штатно.
+- Контент: `content/messages/core.yaml`, `content/actions/core.yaml`,
+  `content/letters/core.yaml`; тестовые данные помечены `TODO(content)`.
+
+Сейвы:
+
+- `schema_version = 3`; новые поля `information.*` и `obligations.sequences`.
+- Миграция v2 → v3 с проверкой legacy hash; схема 1 отклоняется.
+- `EntityRef` кодируется как `kind` + `entity_id`; roundtrip и миграция
+  покрыты тестами.
+
+UI:
+
+- `DeskScreen` с письмами, ответами, действиями и темами писем; открытие с
+  карты по `L`, закрытие по `Esc`; общая верхняя панель `top_bar.py`.
+- `PlayerView` расширен `letters`, `unread_letters`, `actions`,
+  `letter_topics`; truth-слой в view не попадает.
+
+Проверки:
+
+- `python -m pytest` — 285 тестов.
+- `python -m mypy src` — 98 файлов без ошибок.
+- `python -m ruff check src tests`, `ruff format --check src tests`.
+- `python tools/content_lint.py` — schema 3, 61 провинция, 9600 тиков.
+- `python -m senator_of_rome check --seed 42` — hash
+  `sha256:b95e63fbb7bb7d4e47451ae2b2228247be9c40231b49e1a804381d7947ffbf78`.
+- `python -m senator_of_rome.simlab run --seed 42 --years 400 --policy idle` —
+  финал на tick 9599, hash
+  `sha256:6a9ecf7dd8546ea35c2b719742ec4a9a0e28eab050c1097d8a88fdf637cd583d`.
+- Решения: ADR-0015 (информационный конвейер), ADR-0016 (schema 3).
+
+Не реализовано: 68 шаблонов, генератор слухов, NPC beliefs/AI, движок
+расследований, дедлайны/напоминания писем, LLM, экономика, политика, армия,
+полноценная династия и ручные слоты сохранения.
 
 ---
 
@@ -1933,6 +2059,11 @@ UI:
 | [ADR-0009](adr/0009-pygame-presentation-adapter.md) | Pygame как сменный presentation-адаптер |
 | [ADR-0010](adr/0010-dynasty-campaign.md) | Кампания как династия |
 | [ADR-0011](adr/0011-schematic-vector-map.md) | Схематическая векторная карта |
+| [ADR-0012](adr/0012-campaign-state-and-save-envelope.md) | Состояние кампании и конверт JSON-сейва |
+| [ADR-0013](adr/0013-turn-loop-commands-and-journal.md) | Ходовой цикл, команды и журнал |
+| [ADR-0014](adr/0014-pygame-shell-and-map-screen.md) | Pygame-оболочка, стартовое меню и экран карты |
+| [ADR-0015](adr/0015-information-pipeline.md) | Информационный конвейер: факты, утверждения, сообщения и знания |
+| [ADR-0016](adr/0016-save-schema-3.md) | Схема сейва 3 и миграция v2 → v3 |
 
 ### 24.3. Быстрая схема хода
 

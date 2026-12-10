@@ -10,15 +10,56 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+    field_validator,
+    model_validator,
+)
 
-from senator_of_rome.core.ids import is_valid_id
+from senator_of_rome.core.ids import EntityKind, is_valid_id
 from senator_of_rome.core.time import TICKS_PER_MONTH, TICKS_PER_YEAR
 
 _HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
 _SEMVER = r"^[0-9]+\.[0-9]+\.[0-9]+$"
 Coordinate = Annotated[int, Field(ge=-100_000, le=100_000)]
 LifeStageName = Literal["childhood", "cursus", "full"]
+ScalarValue = StrictStr | StrictInt | StrictBool
+SecrecyName = Literal["public", "restricted", "secret"]
+ClaimTruthName = Literal["true", "false", "partial", "unknown"]
+ClaimDisplayName = Literal["exact", "verbal", "hidden"]
+MessageCategoryName = Literal[
+    "official",
+    "administrative",
+    "military",
+    "personal",
+    "economic",
+    "religious",
+    "political",
+    "external",
+    "rumor",
+    "urgent",
+]
+ChannelName = Literal["familia", "clientela", "amicitia", "kin", "women", "public_life"]
+DeliveryModeName = Literal["letter", "rumor", "personal", "public"]
+PhaseName = Literal["letters", "economy", "senate", "army", "personal"]
+
+
+def _validate_identifier(value: str) -> str:
+    if not is_valid_id(value):
+        raise ValueError(f"invalid id: {value!r}")
+    return value
+
+
+def _validate_scalar_mapping(value: dict[str, ScalarValue]) -> dict[str, ScalarValue]:
+    for key in value:
+        if not is_valid_id(key):
+            raise ValueError(f"invalid data key: {key!r}")
+    return value
 
 
 class _StrictModel(BaseModel):
@@ -318,8 +359,242 @@ class TurnBalanceSpec(_StrictModel):
     skip_personal_stress: Annotated[int, Field(ge=0)]
 
 
+class InformationBalanceSpec(_StrictModel):
+    """Message queue and perception coefficients."""
+
+    queue_limit: Annotated[int, Field(ge=1)]
+    history_limit: Annotated[int, Field(ge=0)]
+    priority_urgency_weight: Annotated[int, Field(ge=0)]
+    priority_importance_weight: Annotated[int, Field(ge=0)]
+    quantity_low_max: Annotated[int, Field(ge=0)]
+    quantity_high_min: Annotated[int, Field(gt=0)]
+
+    @model_validator(mode="after")
+    def _validate_quantity_thresholds(self) -> InformationBalanceSpec:
+        if self.quantity_high_min <= self.quantity_low_max:
+            raise ValueError("information.quantity_high_min must be greater than quantity_low_max")
+        return self
+
+
 class BalanceDocument(_StrictModel):
     """All balance coefficients that are safe to expose as content."""
 
     format: Literal[1]
     turn: TurnBalanceSpec
+    information: InformationBalanceSpec
+
+
+class EntityRefSpec(_StrictModel):
+    """Typed reference to a domain entity."""
+
+    kind: EntityKind
+    id: str
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class CreateObligationEffectSpec(_StrictModel):
+    """Effect that opens an obligation with a relative deadline."""
+
+    type: Literal["create_obligation"]
+    kind: str
+    due_in_ticks: Annotated[int, Field(ge=0)]
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class CreateFactEffectSpec(_StrictModel):
+    """Effect that records an objective fact."""
+
+    type: Literal["create_fact"]
+    kind: str
+    subjects: tuple[EntityRefSpec, ...] = ()
+    data: dict[str, ScalarValue] = Field(default_factory=dict)
+    secrecy: SecrecyName = "restricted"
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+    @field_validator("data")
+    @classmethod
+    def _validate_data(cls, value: dict[str, ScalarValue]) -> dict[str, ScalarValue]:
+        return _validate_scalar_mapping(value)
+
+
+class QueueMessageEffectSpec(_StrictModel):
+    """Effect that schedules a content-defined message."""
+
+    type: Literal["queue_message"]
+    message_id: str
+    delay_ticks: Annotated[int, Field(ge=0)] = 0
+    recipient: str = "player"
+
+    @field_validator("message_id", "recipient")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class AdjustApEffectSpec(_StrictModel):
+    """Effect that changes the current turn's remaining AP."""
+
+    type: Literal["adjust_ap"]
+    delta: int
+
+
+EffectSpec = Annotated[
+    CreateObligationEffectSpec | CreateFactEffectSpec | QueueMessageEffectSpec | AdjustApEffectSpec,
+    Field(discriminator="type"),
+]
+
+
+class ClaimTemplateSpec(_StrictModel):
+    """Content instructions for creating one fact and claim pair."""
+
+    statement_key: str = Field(min_length=1)
+    truth: ClaimTruthName
+    secrecy: SecrecyName = "restricted"
+    display: ClaimDisplayName = "verbal"
+    subjects: tuple[EntityRefSpec, ...] = ()
+    data: dict[str, ScalarValue] = Field(default_factory=dict)
+    fact_kind: str | None = None
+    fact_data: dict[str, ScalarValue] = Field(default_factory=dict)
+
+    @field_validator("data", "fact_data")
+    @classmethod
+    def _validate_data(cls, value: dict[str, ScalarValue]) -> dict[str, ScalarValue]:
+        return _validate_scalar_mapping(value)
+
+    @field_validator("fact_kind")
+    @classmethod
+    def _validate_fact_kind(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_identifier(value)
+
+    @model_validator(mode="after")
+    def _validate_fact_pair(self) -> ClaimTemplateSpec:
+        if self.fact_kind is None and self.fact_data:
+            raise ValueError("claim fact_data requires fact_kind")
+        return self
+
+
+class ReplySpec(_StrictModel):
+    """One reply option attached to a message."""
+
+    id: str
+    cost_ap: Annotated[int, Field(ge=0)] = 0
+    effects: tuple[EffectSpec, ...] = ()
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class MessageSpec(_StrictModel):
+    """Content definition of one kind of message."""
+
+    id: str
+    category: MessageCategoryName
+    channel: ChannelName
+    delivery: DeliveryModeName
+    sender: str | None = None
+    urgency: Annotated[int, Field(ge=1, le=4)] = 2
+    importance: Annotated[int, Field(ge=1, le=3)] = 2
+    reliability: Annotated[int, Field(ge=1, le=3)] = 2
+    claim: ClaimTemplateSpec
+    replies: tuple[ReplySpec, ...] = ()
+
+    @field_validator("id", "sender")
+    @classmethod
+    def _validate_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_identifier(value)
+
+    @model_validator(mode="after")
+    def _validate_replies(self) -> MessageSpec:
+        ids = [reply.id for reply in self.replies]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"message {self.id!r} has duplicate reply ids")
+        return self
+
+
+class MessageDocument(_StrictModel):
+    """A file of message definitions."""
+
+    format: Literal[1]
+    messages: Annotated[tuple[MessageSpec, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _validate_ids(self) -> MessageDocument:
+        ids = [message.id for message in self.messages]
+        if len(set(ids)) != len(ids):
+            raise ValueError("message ids must be unique")
+        return self
+
+
+class ActionSpec(_StrictModel):
+    """Content definition of a phase-bound action."""
+
+    id: str
+    phase: PhaseName
+    cost_ap: Annotated[int, Field(ge=0)] = 0
+    effects: tuple[EffectSpec, ...] = ()
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class ActionDocument(_StrictModel):
+    """A file of player actions."""
+
+    format: Literal[1]
+    actions: Annotated[tuple[ActionSpec, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _validate_ids(self) -> ActionDocument:
+        ids = [action.id for action in self.actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("action ids must be unique")
+        return self
+
+
+class LetterTopicSpec(_StrictModel):
+    """Content definition of a letter the player may write."""
+
+    id: str
+    recipient: str
+    cost_ap: Annotated[int, Field(ge=0)] = 0
+    reply_message: str
+    reply_delay_ticks: Annotated[int, Field(ge=0)] = 1
+
+    @field_validator("id", "recipient", "reply_message")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class LetterDocument(_StrictModel):
+    """A file of letter topics."""
+
+    format: Literal[1]
+    topics: Annotated[tuple[LetterTopicSpec, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _validate_ids(self) -> LetterDocument:
+        ids = [topic.id for topic in self.topics]
+        if len(set(ids)) != len(ids):
+            raise ValueError("letter topic ids must be unique")
+        return self

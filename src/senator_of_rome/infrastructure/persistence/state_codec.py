@@ -2,9 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from typing import TypeVar
 
-from senator_of_rome.core.ids import CampaignId, CharacterId, GensId, ScenarioId
+from senator_of_rome.core.ids import (
+    BeliefId,
+    CampaignId,
+    CharacterId,
+    ClaimId,
+    EntityKind,
+    EntityRef,
+    FactId,
+    GensId,
+    MessageId,
+    ScenarioId,
+    SecretId,
+)
 from senator_of_rome.core.rng import RngStreamState
 from senator_of_rome.core.serialization import to_jsonable
 from senator_of_rome.core.time import Tick
@@ -14,7 +27,20 @@ from senator_of_rome.domain.dynasty.life_stage import LifeStage
 from senator_of_rome.domain.dynasty.state import DynastyState, PlayerState
 from senator_of_rome.domain.endgame.chronicle import ChronicleEntry, ChronicleState
 from senator_of_rome.domain.endgame.state import CampaignStatus, EndgameState
+from senator_of_rome.domain.information.beliefs import Belief, Confidence
+from senator_of_rome.domain.information.claims import Claim, ClaimDisplay, ClaimTruth
+from senator_of_rome.domain.information.facts import Fact, Secrecy
+from senator_of_rome.domain.information.investigations import Investigation
+from senator_of_rome.domain.information.messages import (
+    Channel,
+    DeliveryMode,
+    Message,
+    MessageCategory,
+    MessageStatus,
+)
+from senator_of_rome.domain.information.secrets import Secret, SecretLayer
 from senator_of_rome.domain.information.state import InformationState, KnowledgeState
+from senator_of_rome.domain.information.values import Scalar
 from senator_of_rome.domain.obligations.state import (
     Obligation,
     ObligationsState,
@@ -26,6 +52,9 @@ from senator_of_rome.domain.world.state import WorldState
 
 class StateDecodeError(ValueError):
     """Raised when saved state JSON cannot be rebuilt into domain objects."""
+
+
+EntityT = TypeVar("EntityT")
 
 
 def encode_state(state: CampaignState) -> dict[str, object]:
@@ -114,6 +143,152 @@ def _string_mapping(mapping: Mapping[str, object], key: str, field: str) -> dict
         if not isinstance(item_value, str):
             raise StateDecodeError(f"{field}.{key}[{item_key}]: expected string")
         result[item_key] = item_value
+    return result
+
+
+def _integer_mapping(mapping: Mapping[str, object], key: str, field: str) -> dict[str, int]:
+    values = _mapping(_required(mapping, key, field), f"{field}.{key}")
+    result: dict[str, int] = {}
+    for item_key, item_value in values.items():
+        if isinstance(item_value, bool) or not isinstance(item_value, int):
+            raise StateDecodeError(f"{field}.{key}[{item_key}]: expected integer")
+        result[item_key] = item_value
+    return result
+
+
+def _scalar_mapping(mapping: Mapping[str, object], key: str, field: str) -> dict[str, Scalar]:
+    values = _mapping(_required(mapping, key, field), f"{field}.{key}")
+    result: dict[str, Scalar] = {}
+    for item_key, item_value in values.items():
+        if isinstance(item_value, (str, bool, int)):
+            result[item_key] = item_value
+        else:
+            raise StateDecodeError(
+                f"{field}.{key}[{item_key}]: expected string, integer or boolean"
+            )
+    return result
+
+
+def _entity_ref(value: object, field: str) -> EntityRef:
+    data = _mapping(value, field)
+    kind = _string(data, "kind", field)
+    entity_id = _string(data, "entity_id", field)
+    try:
+        return EntityRef(kind=EntityKind(kind), entity_id=entity_id)
+    except (TypeError, ValueError) as exc:
+        raise StateDecodeError(f"{field}: invalid entity reference: {exc}") from exc
+
+
+def _entity_refs(
+    mapping: Mapping[str, object],
+    key: str,
+    field: str,
+) -> tuple[EntityRef, ...]:
+    values = _sequence(_required(mapping, key, field), f"{field}.{key}")
+    return tuple(_entity_ref(item, f"{field}.{key}[{index}]") for index, item in enumerate(values))
+
+
+def _decode_fact(value: object, field: str) -> Fact:
+    data = _mapping(value, field)
+    return Fact(
+        id=FactId(_string(data, "id", field)),
+        tick=Tick(_integer(data, "tick", field)),
+        kind=_string(data, "kind", field),
+        subjects=_entity_refs(data, "subjects", field),
+        data=_scalar_mapping(data, "data", field),
+        secrecy=Secrecy(_string(data, "secrecy", field)),
+    )
+
+
+def _decode_claim(value: object, field: str) -> Claim:
+    data = _mapping(value, field)
+    fact_id = _optional_string(data, "fact_id", field)
+    return Claim(
+        id=ClaimId(_string(data, "id", field)),
+        fact_id=None if fact_id is None else FactId(fact_id),
+        statement_key=_string(data, "statement_key", field),
+        subjects=_entity_refs(data, "subjects", field),
+        data=_scalar_mapping(data, "data", field),
+        truth=ClaimTruth(_string(data, "truth", field)),
+        secrecy=Secrecy(_string(data, "secrecy", field)),
+        display=ClaimDisplay(_string(data, "display", field)),
+        created_tick=Tick(_integer(data, "created_tick", field)),
+    )
+
+
+def _decode_belief(value: object, field: str) -> Belief:
+    data = _mapping(value, field)
+    source = _optional_string(data, "source_message_id", field)
+    return Belief(
+        id=BeliefId(_string(data, "id", field)),
+        actor_id=_string(data, "actor_id", field),
+        claim_id=ClaimId(_string(data, "claim_id", field)),
+        confidence=Confidence(_string(data, "confidence", field)),
+        learned_tick=Tick(_integer(data, "learned_tick", field)),
+        source_message_id=None if source is None else MessageId(source),
+    )
+
+
+def _decode_message(value: object, field: str) -> Message:
+    data = _mapping(value, field)
+    sender_raw = _required(data, "sender", field)
+    sender = None if sender_raw is None else _entity_ref(sender_raw, f"{field}.sender")
+    claim_ids = _string_tuple(data, "claim_ids", field)
+    delivered = _optional_integer(data, "delivered_tick", field)
+    read = _optional_integer(data, "read_tick", field)
+    answered = _optional_integer(data, "answered_tick", field)
+    return Message(
+        id=MessageId(_string(data, "id", field)),
+        kind=_string(data, "kind", field),
+        category=MessageCategory(_string(data, "category", field)),
+        sender=sender,
+        recipient=_string(data, "recipient", field),
+        channel=Channel(_string(data, "channel", field)),
+        delivery=DeliveryMode(_string(data, "delivery", field)),
+        claim_ids=tuple(ClaimId(claim_id) for claim_id in claim_ids),
+        created_tick=Tick(_integer(data, "created_tick", field)),
+        deliver_tick=Tick(_integer(data, "deliver_tick", field)),
+        urgency=_integer(data, "urgency", field),
+        importance=_integer(data, "importance", field),
+        reliability=_integer(data, "reliability", field),
+        status=MessageStatus(_string(data, "status", field)),
+        delivered_tick=None if delivered is None else Tick(delivered),
+        read_tick=None if read is None else Tick(read),
+        answered_tick=None if answered is None else Tick(answered),
+    )
+
+
+def _decode_secret(value: object, field: str) -> Secret:
+    data = _mapping(value, field)
+    return Secret(
+        id=SecretId(_string(data, "id", field)),
+        fact_ids=tuple(FactId(fact_id) for fact_id in _string_tuple(data, "fact_ids", field)),
+        layer=SecretLayer(_string(data, "layer", field)),
+        known_by=_string_tuple(data, "known_by", field),
+    )
+
+
+def _decode_investigation(value: object, field: str) -> Investigation:
+    data = _mapping(value, field)
+    layers = tuple(SecretLayer(item) for item in _string_tuple(data, "discovered_layers", field))
+    return Investigation(
+        id=_string(data, "id", field),
+        secret_id=SecretId(_string(data, "secret_id", field)),
+        actor_id=_string(data, "actor_id", field),
+        started_tick=Tick(_integer(data, "started_tick", field)),
+        discovered_layers=layers,
+    )
+
+
+def _decode_entity_map(
+    value: object,
+    field: str,
+    decode: Callable[[object, str], EntityT],
+) -> dict[str, EntityT]:
+    records = _mapping(value, field)
+    result: dict[str, EntityT] = {}
+    for entry_id, item in records.items():
+        result[entry_id] = decode(item, f"{field}[{entry_id}]")
     return result
 
 
@@ -213,7 +388,46 @@ def _decode_information(value: object) -> InformationState:
             item,
             f"state.information.knowledge[{actor_id}]",
         )
-    return InformationState(knowledge=knowledge)
+    beliefs_data = _sequence(
+        _required(data, "beliefs", "state.information"),
+        "state.information.beliefs",
+    )
+    messages_data = _sequence(
+        _required(data, "messages", "state.information"),
+        "state.information.messages",
+    )
+    return InformationState(
+        knowledge=knowledge,
+        facts=_decode_entity_map(
+            _required(data, "facts", "state.information"),
+            "state.information.facts",
+            _decode_fact,
+        ),
+        claims=_decode_entity_map(
+            _required(data, "claims", "state.information"),
+            "state.information.claims",
+            _decode_claim,
+        ),
+        beliefs=tuple(
+            _decode_belief(item, f"state.information.beliefs[{index}]")
+            for index, item in enumerate(beliefs_data)
+        ),
+        messages=tuple(
+            _decode_message(item, f"state.information.messages[{index}]")
+            for index, item in enumerate(messages_data)
+        ),
+        secrets=_decode_entity_map(
+            _required(data, "secrets", "state.information"),
+            "state.information.secrets",
+            _decode_secret,
+        ),
+        investigations=_decode_entity_map(
+            _required(data, "investigations", "state.information"),
+            "state.information.investigations",
+            _decode_investigation,
+        ),
+        sequences=_integer_mapping(data, "sequences", "state.information"),
+    )
 
 
 def _decode_obligations(value: object) -> ObligationsState:
@@ -233,7 +447,10 @@ def _decode_obligations(value: object) -> ObligationsState:
                 status=ObligationStatus(_string(entry, "status", field)),
             )
         )
-    return ObligationsState(entries=tuple(obligations))
+    return ObligationsState(
+        entries=tuple(obligations),
+        sequences=_integer_mapping(data, "sequences", "state.obligations"),
+    )
 
 
 def _decode_chronicle(value: object) -> ChronicleState:

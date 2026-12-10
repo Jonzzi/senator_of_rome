@@ -9,10 +9,13 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from senator_of_rome.content.schema import (
+    ActionDocument,
     BalanceDocument,
     CalendarDocument,
+    LetterDocument,
     ManifestDocument,
     MapDocument,
+    MessageDocument,
     ScenarioDocument,
 )
 
@@ -64,6 +67,21 @@ def load_calendar(path: Path) -> CalendarDocument:
 def load_balance(path: Path) -> BalanceDocument:
     """Load and schema-validate ``balance.yaml``."""
     return _validate_path(path, BalanceDocument, _read_yaml(path))
+
+
+def load_messages(path: Path) -> MessageDocument:
+    """Load and schema-validate a message definitions file."""
+    return _validate_path(path, MessageDocument, _read_yaml(path))
+
+
+def load_actions(path: Path) -> ActionDocument:
+    """Load and schema-validate an action definitions file."""
+    return _validate_path(path, ActionDocument, _read_yaml(path))
+
+
+def load_letters(path: Path) -> LetterDocument:
+    """Load and schema-validate a letter topic definitions file."""
+    return _validate_path(path, LetterDocument, _read_yaml(path))
 
 
 def _flatten_localization(

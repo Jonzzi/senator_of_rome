@@ -2,10 +2,86 @@
 
 from __future__ import annotations
 
+from senator_of_rome.application.perception import render_claim_text
 from senator_of_rome.application.ports.content import ContentPort
-from senator_of_rome.application.views.player_view import CampaignDateView, PlayerView
+from senator_of_rome.application.resolvers.availability import action_available
+from senator_of_rome.application.views.player_view import (
+    ActionView,
+    CampaignDateView,
+    LetterTopicView,
+    LetterView,
+    PlayerView,
+    ReplyOptionView,
+)
 from senator_of_rome.domain.campaign.state import CampaignState
+from senator_of_rome.domain.information.messages import MessageStatus
 from senator_of_rome.domain.time.turn import Phase
+
+_VISIBLE_MESSAGE_STATUSES = frozenset(
+    {MessageStatus.QUEUED, MessageStatus.READ, MessageStatus.ANSWERED}
+)
+
+
+def _correspondent_name(content: ContentPort, correspondent_id: str) -> str:
+    try:
+        return content.text(f"correspondent.{correspondent_id}.name")
+    except KeyError:
+        return content.text("ui.desk.unknown_sender")
+
+
+def _letter_view(
+    state: CampaignState,
+    content: ContentPort,
+    message_id: str,
+) -> LetterView:
+    information = state.information
+    message = information.message(message_id)
+    sender = (
+        content.text("ui.desk.unknown_sender")
+        if message.sender is None
+        else _correspondent_name(content, message.sender.entity_id)
+    )
+    text = "\n\n".join(
+        render_claim_text(information.claims[claim_id], content, content.information_rules)
+        for claim_id in message.claim_ids
+    )
+    try:
+        definition = content.message_definition(message.kind)
+    except KeyError:
+        replies: tuple[ReplyOptionView, ...] = ()
+    else:
+        actionable = not state.endgame.is_finished and message.status in (
+            MessageStatus.QUEUED,
+            MessageStatus.READ,
+        )
+        replies = tuple(
+            ReplyOptionView(
+                id=reply.id,
+                label=_reply_label(content, message.kind, reply.id),
+                cost_ap=reply.cost_ap,
+                ap_label=content.text("ui.desk.ap_cost").format(cost=reply.cost_ap),
+                enabled=actionable and reply.cost_ap <= state.turn.ap_remaining,
+            )
+            for reply in definition.replies
+        )
+    return LetterView(
+        id=message.id,
+        sender=sender,
+        category=content.text(f"message_category.{message.category.value}.name"),
+        channel=content.text(f"channel.{message.channel.value}.name"),
+        text=text,
+        status=content.text(f"ui.desk.status.{message.status.value}"),
+        unread=message.status is MessageStatus.QUEUED,
+        can_read=message.status is MessageStatus.QUEUED,
+        replies=replies,
+    )
+
+
+def _reply_label(content: ContentPort, message_kind: str, reply_id: str) -> str:
+    try:
+        return content.text(f"message.{message_kind}.reply.{reply_id}")
+    except KeyError:
+        return content.text("ui.desk.reply")
 
 
 def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerView:
@@ -32,6 +108,36 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         contested=knowledge.contested,
     )
 
+    letters = tuple(
+        _letter_view(state, content, message.id)
+        for message in state.information.messages_for(player.actor_id)
+        if message.status in _VISIBLE_MESSAGE_STATUSES
+    )
+    actions = tuple(
+        ActionView(
+            id=definition.id,
+            name=content.text(f"action.{definition.id}.name"),
+            description=content.text(f"action.{definition.id}.description"),
+            cost_ap=definition.cost_ap,
+            ap_label=content.text("ui.desk.ap_cost").format(cost=definition.cost_ap),
+            enabled=action_available(state, definition),
+        )
+        for definition in content.action_definitions()
+        if definition.phase is state.turn.phase
+    )
+    letter_topics = tuple(
+        LetterTopicView(
+            id=topic.id,
+            name=content.text(f"letter_topic.{topic.id}.name"),
+            description=content.text(f"letter_topic.{topic.id}.description"),
+            recipient=_correspondent_name(content, topic.recipient_id),
+            cost_ap=topic.cost_ap,
+            ap_label=content.text("ui.desk.ap_cost").format(cost=topic.cost_ap),
+            enabled=(not state.endgame.is_finished and topic.cost_ap <= state.turn.ap_remaining),
+        )
+        for topic in content.letter_topics()
+    )
+
     return PlayerView(
         campaign_id=state.meta.campaign_id,
         # TODO(dynasty): use the active character's name once characters exist.
@@ -55,4 +161,8 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         can_advance_phase=not state.endgame.is_finished and state.turn.phase is not Phase.PERSONAL,
         can_end_turn=not state.endgame.is_finished,
         map=map_view,
+        letters=letters,
+        actions=actions,
+        letter_topics=letter_topics,
+        unread_letters=state.information.unread_count(player.actor_id),
     )

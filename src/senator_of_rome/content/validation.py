@@ -8,17 +8,27 @@ separate from :mod:`senator_of_rome.content.loader`: loading stays fast, while
 
 from __future__ import annotations
 
+import string
 from collections.abc import Mapping, Sequence
 from math import isfinite
 from pathlib import Path
 
 from senator_of_rome.content.loader import ContentError
 from senator_of_rome.content.schema import (
+    ActionDocument,
+    ActionSpec,
     BalanceDocument,
     CalendarDocument,
+    ClaimTemplateSpec,
+    EffectSpec,
+    LetterDocument,
+    LetterTopicSpec,
     ManifestDocument,
     MapDocument,
+    MessageDocument,
+    MessageSpec,
     ProvinceSpec,
+    QueueMessageEffectSpec,
     ScenarioDocument,
 )
 from senator_of_rome.core.geometry import (
@@ -380,6 +390,176 @@ def validate_balance(document: BalanceDocument) -> None:
     if errors:
         raise ContentError(
             "balance validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def _format_fields(template: str, *, where: str, errors: list[str]) -> set[str]:
+    fields: set[str] = set()
+    try:
+        parsed = string.Formatter().parse(template)
+        for _, field_name, _, _ in parsed:
+            if field_name is None:
+                continue
+            if not field_name.isidentifier():
+                errors.append(f"{where}: unsupported placeholder {field_name!r}")
+                continue
+            fields.add(field_name)
+    except ValueError as exc:
+        errors.append(f"{where}: invalid format string: {exc}")
+    return fields
+
+
+def _validate_claim(
+    claim: ClaimTemplateSpec,
+    *,
+    where: str,
+    localization: Mapping[str, str],
+    errors: list[str],
+) -> None:
+    if claim.statement_key not in localization:
+        errors.append(f"{where}: missing localization key {claim.statement_key}")
+        return
+    fields = _format_fields(
+        localization[claim.statement_key],
+        where=f"localization key {claim.statement_key}",
+        errors=errors,
+    )
+    unknown = sorted(fields - set(claim.data))
+    if unknown:
+        errors.append(f"{where}: text placeholders {unknown} are missing from claim data")
+
+
+def _validate_effects(
+    effects: Sequence[EffectSpec],
+    *,
+    where: str,
+    message_ids: set[str],
+    errors: list[str],
+) -> None:
+    for index, effect in enumerate(effects):
+        if not isinstance(effect, QueueMessageEffectSpec):
+            continue
+        if effect.message_id not in message_ids:
+            errors.append(f"{where}.effects[{index}]: unknown message {effect.message_id!r}")
+        if effect.recipient != "player":
+            errors.append(
+                f"{where}.effects[{index}]: recipient {effect.recipient!r} is not supported yet"
+            )
+
+
+def _validate_message(
+    message: MessageSpec,
+    *,
+    message_ids: set[str],
+    localization: Mapping[str, str],
+    errors: list[str],
+) -> None:
+    where = f"message {message.id}"
+    _validate_claim(
+        message.claim,
+        where=where,
+        localization=localization,
+        errors=errors,
+    )
+    for key in (
+        f"message_category.{message.category}.name",
+        f"channel.{message.channel}.name",
+    ):
+        if key not in localization:
+            errors.append(f"{where}: missing localization key {key}")
+    if message.sender is not None:
+        key = f"correspondent.{message.sender}.name"
+        if key not in localization:
+            errors.append(f"{where}: missing localization key {key}")
+    for reply in message.replies:
+        key = f"message.{message.id}.reply.{reply.id}"
+        if key not in localization:
+            errors.append(f"{where}: missing localization key {key}")
+        _validate_effects(
+            reply.effects,
+            where=f"{where}.reply {reply.id}",
+            message_ids=message_ids,
+            errors=errors,
+        )
+
+
+def _validate_action(
+    action: ActionSpec,
+    *,
+    message_ids: set[str],
+    localization: Mapping[str, str],
+    errors: list[str],
+) -> None:
+    where = f"action {action.id}"
+    for suffix in ("name", "description"):
+        key = f"action.{action.id}.{suffix}"
+        if key not in localization:
+            errors.append(f"{where}: missing localization key {key}")
+    _validate_effects(
+        action.effects,
+        where=where,
+        message_ids=message_ids,
+        errors=errors,
+    )
+
+
+def _validate_letter(
+    topic: LetterTopicSpec,
+    *,
+    message_ids: set[str],
+    localization: Mapping[str, str],
+    errors: list[str],
+) -> None:
+    where = f"letter topic {topic.id}"
+    for suffix in ("name", "description"):
+        key = f"letter_topic.{topic.id}.{suffix}"
+        if key not in localization:
+            errors.append(f"{where}: missing localization key {key}")
+    key = f"correspondent.{topic.recipient}.name"
+    if key not in localization:
+        errors.append(f"{where}: missing localization key {key}")
+    if topic.reply_message not in message_ids:
+        errors.append(f"{where}: unknown reply message {topic.reply_message!r}")
+
+
+def validate_information(
+    messages: MessageDocument,
+    actions: ActionDocument,
+    letters: LetterDocument,
+    *,
+    balance: BalanceDocument,
+    localization: Mapping[str, str],
+) -> None:
+    """Raise :class:`ContentError` if the information content is inconsistent."""
+    errors: list[str] = []
+    message_ids = {message.id for message in messages.messages}
+    for message in messages.messages:
+        _validate_message(
+            message,
+            message_ids=message_ids,
+            localization=localization,
+            errors=errors,
+        )
+    for action in actions.actions:
+        _validate_action(
+            action,
+            message_ids=message_ids,
+            localization=localization,
+            errors=errors,
+        )
+    for topic in letters.topics:
+        _validate_letter(
+            topic,
+            message_ids=message_ids,
+            localization=localization,
+            errors=errors,
+        )
+    information = balance.information
+    if information.quantity_high_min <= information.quantity_low_max:
+        errors.append("information quantity thresholds must be ordered")
+    if errors:
+        raise ContentError(
+            "information validation failed:\n" + "\n".join(f"- {error}" for error in errors)
         )
 
 

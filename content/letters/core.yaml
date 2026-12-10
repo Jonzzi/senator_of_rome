@@ -1,0 +1,8 @@
+# TODO(content): test-only letter topics. Replace with authored content.
+format: 1
+topics:
+  - id: test_ask_harvest
+    recipient: test_senator
+    cost_ap: 1
+    reply_message: test_harvest_reply
+    reply_delay_ticks: 1

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from senator_of_rome.application.ports.content import TurnRules
+from senator_of_rome.application.ports.content import InformationRules, TurnRules
+from senator_of_rome.application.resolvers.information import deliver_due
 from senator_of_rome.application.simulation import SimulationPort, TickContext
 from senator_of_rome.core.events import DomainEvent
 from senator_of_rome.core.rng import RngService
@@ -28,17 +29,19 @@ class TurnEngine:
     by ``CommandBus``, simlab and tests so turn semantics cannot drift.
     """
 
-    __slots__ = ("_calendar", "_rules", "_simulation")
+    __slots__ = ("_calendar", "_information_rules", "_rules", "_simulation")
 
     def __init__(
         self,
         rules: TurnRules,
         calendar: CampaignCalendar,
         simulation: SimulationPort,
+        information_rules: InformationRules | None = None,
     ) -> None:
         self._rules = rules
         self._calendar = calendar
         self._simulation = simulation
+        self._information_rules = information_rules
 
     def begin_turn(self, state: CampaignState) -> None:
         """Reset phases and action points for the turn starting at ``state.tick``."""
@@ -61,6 +64,13 @@ class TurnEngine:
         state.turn.ap_remaining = action_points
         state.turn.span_ticks = span
         state.turn.finished = False
+        if self._information_rules is not None:
+            deliver_due(
+                state,
+                actor_id=state.dynasty.player.actor_id,
+                tick=state.tick,
+                rules=self._information_rules,
+            )
 
     def advance_phase(self, state: CampaignState) -> Phase:
         """Move to the next phase and return it."""
@@ -103,6 +113,8 @@ class TurnEngine:
             state.turn.finished = True
             return EndTurnReport(ticks_processed=span, campaign_finished=True)
 
+        if self._information_rules is not None:
+            state.information.prune_history(self._information_rules.history_limit)
         state.tick = Tick(last_processed + 1)
         state.turn.index += 1
         self.begin_turn(state)

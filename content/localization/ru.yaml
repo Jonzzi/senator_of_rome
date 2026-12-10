@@ -314,6 +314,30 @@ ui:
     separator: ", "
   toast:
     campaign_started: Кампания начата
+    message_read: Письмо прочитано
+    message_answered: Ответ отправлен
+    letter_sent: Письмо написано
+    action_done: Действие выполнено
+  desk:
+    title: Стол сенатора
+    messages: Письма
+    actions: Действия
+    letter_topics: Написать письмо
+    no_messages: Новых писем нет.
+    no_actions: Нет доступных действий.
+    no_topics: Нет тем для письма.
+    close: Закрыть
+    reply: Ответить
+    read: Прочитать
+    ap_cost: "{cost} ОД"
+    unknown_sender: Неизвестный отправитель
+    status:
+      queued: Новое
+      read: Прочитано
+      answered: Отвечено
+  map:
+    desk: Письма ({count})
+    desk_empty: Стол
   save:
     quicksave: Быстрое сохранение
     autosave: Автосохранение
@@ -342,3 +366,92 @@ command:
     internal: Внутренняя ошибка выполнения команды
     campaign_finished: Кампания завершена
     personal_phase_last: Фаза личных дел — последняя, ход завершается кнопкой «Конец хода»
+    not_enough_ap: Недостаточно ОД
+    wrong_phase: Действие недоступно в этой фазе
+    unknown_message: Письмо не найдено
+    message_not_available: Письмо ещё не доставлено
+    message_already_read: Письмо уже прочитано
+    message_already_answered: Письмо уже отвечено
+    unknown_reply: Такого варианта ответа нет
+    unknown_action: Действие не найдено
+    unknown_letter_topic: Тема письма не найдена
+    reply_message_missing: Ответное письмо не настроено в контенте
+    unsupported_recipient: Получатель письма не поддерживается
+    queue_full: Слишком много писем — сначала разберитесь с текущими
+
+# TODO(content): placeholder correspondent, messages, actions and letter topics.
+correspondent:
+  test_senator:
+    name: Тестовый сенатор
+
+channel:
+  familia:
+    name: Семья
+  clientela:
+    name: Клиентела
+  amicitia:
+    name: Дружба
+  kin:
+    name: Родня
+  women:
+    name: Женщины
+  public_life:
+    name: Публичная жизнь
+
+message_category:
+  official:
+    name: Официальное
+  administrative:
+    name: Административное
+  military:
+    name: Военное
+  personal:
+    name: Личное
+  economic:
+    name: Хозяйственное
+  religious:
+    name: Религиозное
+  political:
+    name: Политическое
+  external:
+    name: Внешнее
+  rumor:
+    name: Слух
+  urgent:
+    name: Срочное
+
+perception:
+  exact: "{value}"
+  verbal:
+    low: низкий
+    medium: средний
+    high: высокий
+  bool:
+    "yes": да
+    "no": нет
+  hidden: неизвестно
+
+message:
+  test_harvest_report:
+    text: >-
+      Управляющий пишет из Остии: урожай скуден, запасов едва хватит до весны.
+      Нужно решить, ждать ли цен или искать хлеб в другом месте.
+    reply:
+      thanks: Поблагодарить и обещать помощь
+      ignore: Оставить без ответа
+  test_harvest_rumor:
+    text: >-
+      На форуме шепчутся, будто урожай в Остии погиб целиком и хлеба не будет вовсе.
+  test_harvest_reply:
+    text: >-
+      Благодарю за письмо. Пришлю подробный отчёт о запасах к концу месяца.
+
+action:
+  consult_rumors:
+    name: Расспросить о слухах
+    description: Потратить время на форуме и узнать, о чём говорят люди.
+
+letter_topic:
+  test_ask_harvest:
+    name: Спросить о запасах
+    description: Написать управляющему и запросить отчёт о хлебе.

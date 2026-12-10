@@ -5,6 +5,10 @@ from pathlib import Path
 import pygame
 
 from senator_of_rome.application.game_session import GameSession
+from senator_of_rome.application.resolvers.information import (
+    deliver_due,
+    schedule_message,
+)
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.infrastructure.persistence.json_save import JsonSaveRepository
 from senator_of_rome.presentation.pygame_ui.app import PygameApp
@@ -12,6 +16,7 @@ from senator_of_rome.presentation.pygame_ui.fonts import load_fonts
 from senator_of_rome.presentation.pygame_ui.theme import SCREEN_HEIGHT, SCREEN_WIDTH
 
 NOW_MS = 1000
+ACTOR = "player"
 
 
 def _repository(tmp_path: Path, registry: ContentRegistry) -> JsonSaveRepository:
@@ -45,6 +50,26 @@ def _surface() -> pygame.Surface:
 
 def _key_event(key: int) -> pygame.event.Event:
     return pygame.event.Event(pygame.KEYDOWN, key=key)
+
+
+def _click_event(position: tuple[int, int]) -> pygame.event.Event:
+    return pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=position)
+
+
+def _deliver_report(session: GameSession, registry: ContentRegistry) -> str:
+    message = schedule_message(
+        session.state,
+        registry.message_definition("test_harvest_report"),
+        recipient=ACTOR,
+        delay_ticks=0,
+    )
+    deliver_due(
+        session.state,
+        actor_id=ACTOR,
+        tick=session.state.tick,
+        rules=registry.information_rules,
+    )
+    return message.id
 
 
 def test_start_screen_renders(tmp_path: Path, registry: ContentRegistry) -> None:
@@ -217,3 +242,77 @@ def test_finished_campaign_draws_the_final_overlay(
     surface = _surface()
     app.render(surface)
     assert surface.get_at((SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))[:3] != (22, 35, 47)
+
+
+def test_desk_opens_with_l_renders_and_returns_with_escape(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    app.new_campaign()
+    app.write_letter("test_ask_harvest")
+    app.end_turn()
+    assert app.view.unread_letters == 1
+
+    app.handle_event(_key_event(pygame.K_l))
+    app.render(_surface())
+
+    app.handle_event(_click_event((100, 160)))
+    assert app.view.unread_letters == 0
+    assert app.view.letters[0].status == registry.text("ui.desk.status.read")
+    app.render(_surface())
+
+    app.handle_event(_key_event(pygame.K_ESCAPE))
+    app.handle_event(_key_event(pygame.K_SPACE))
+    assert app.view.phase_name == registry.text("phase.economy.name")
+
+
+def test_desk_renders_without_letters_and_answers_a_message(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    app.new_campaign()
+    app.open_desk()
+    app.render(_surface())
+
+    message_id = _deliver_report(session, registry)
+    app.read_message(message_id)
+    assert app.view.letters[0].id == message_id
+    assert not app.view.letters[0].unread
+
+    app.answer_message(message_id, "thanks")
+    assert app.view.letters[0].status == registry.text("ui.desk.status.answered")
+    assert session.state.obligations.entries[0].id == "ob_000001"
+    app.render(_surface())
+
+
+def test_desk_reports_a_rejected_command_without_crashing(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    app.new_campaign()
+    app.open_desk()
+
+    app.answer_message("msg_000099", "thanks")
+    app.perform_action("no_such_action")
+    app.write_letter("no_such_topic")
+    app.render(_surface())
+
+    assert not app.view.campaign_finished

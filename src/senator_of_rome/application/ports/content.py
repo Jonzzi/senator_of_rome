@@ -3,15 +3,28 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Protocol
 
 from senator_of_rome.application.ports.text import TextPort
 from senator_of_rome.application.views.map_view import MapView
-from senator_of_rome.core.ids import ScenarioId, require_id
+from senator_of_rome.core.ids import EntityRef, ScenarioId, require_id
 from senator_of_rome.core.time import MONTHS_PER_YEAR, CampaignCalendar
 from senator_of_rome.domain.dynasty.life_stage import LifeStage
+from senator_of_rome.domain.information.claims import ClaimDisplay, ClaimTruth
+from senator_of_rome.domain.information.facts import Secrecy
+from senator_of_rome.domain.information.messages import (
+    Channel,
+    DeliveryMode,
+    MessageCategory,
+)
+from senator_of_rome.domain.information.values import (
+    Scalar,
+    normalize_entity_refs,
+    normalize_scalar_mapping,
+)
+from senator_of_rome.domain.time.turn import Phase
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +84,275 @@ class TurnRules:
 
 
 @dataclass(frozen=True, slots=True)
+class InformationRules:
+    """Information pipeline coefficients loaded from ``balance.yaml``."""
+
+    queue_limit: int
+    history_limit: int
+    priority_urgency_weight: int
+    priority_importance_weight: int
+    quantity_low_max: int
+    quantity_high_min: int
+
+    def __post_init__(self) -> None:
+        for name in (
+            "queue_limit",
+            "history_limit",
+            "priority_urgency_weight",
+            "priority_importance_weight",
+            "quantity_low_max",
+            "quantity_high_min",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise TypeError(f"information.{name} must be an int")
+            if value < 0:
+                raise ValueError(f"information.{name} must be non-negative")
+        if self.queue_limit < 1:
+            raise ValueError("information.queue_limit must be positive")
+        if self.quantity_high_min <= self.quantity_low_max:
+            raise ValueError("information.quantity_high_min must exceed quantity_low_max")
+
+
+@dataclass(frozen=True, slots=True)
+class CreateObligationEffect:
+    """Create an open obligation with a relative deadline."""
+
+    kind: str
+    due_in_ticks: int
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "kind", require_id(self.kind, field="effect.kind"))
+        if isinstance(self.due_in_ticks, bool) or not isinstance(self.due_in_ticks, int):
+            raise TypeError("effect.due_in_ticks must be an int")
+        if self.due_in_ticks < 0:
+            raise ValueError("effect.due_in_ticks must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class CreateFactEffect:
+    """Record an objective fact immediately."""
+
+    kind: str
+    subjects: tuple[EntityRef, ...]
+    data: Mapping[str, Scalar]
+    secrecy: Secrecy = Secrecy.RESTRICTED
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "kind", require_id(self.kind, field="effect.kind"))
+        object.__setattr__(
+            self,
+            "subjects",
+            normalize_entity_refs(self.subjects, field="effect.subjects"),
+        )
+        object.__setattr__(self, "data", normalize_scalar_mapping(self.data, field="effect.data"))
+        if not isinstance(self.secrecy, Secrecy):
+            raise TypeError("effect.secrecy must be a Secrecy")
+
+
+@dataclass(frozen=True, slots=True)
+class QueueMessageEffect:
+    """Schedule a content-defined message for delivery."""
+
+    message_id: str
+    delay_ticks: int = 0
+    recipient: str = "player"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "message_id",
+            require_id(self.message_id, field="effect.message_id"),
+        )
+        object.__setattr__(
+            self,
+            "recipient",
+            require_id(self.recipient, field="effect.recipient"),
+        )
+        if isinstance(self.delay_ticks, bool) or not isinstance(self.delay_ticks, int):
+            raise TypeError("effect.delay_ticks must be an int")
+        if self.delay_ticks < 0:
+            raise ValueError("effect.delay_ticks must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class AdjustApEffect:
+    """Shift the current turn's remaining action points."""
+
+    delta: int
+
+    def __post_init__(self) -> None:
+        if isinstance(self.delta, bool) or not isinstance(self.delta, int):
+            raise TypeError("effect.delta must be an int")
+
+
+Effect = CreateObligationEffect | CreateFactEffect | QueueMessageEffect | AdjustApEffect
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimTemplate:
+    """Content instructions for creating one fact and claim pair."""
+
+    statement_key: str
+    truth: ClaimTruth
+    secrecy: Secrecy
+    display: ClaimDisplay
+    subjects: tuple[EntityRef, ...]
+    data: Mapping[str, Scalar]
+    fact_kind: str | None = None
+    fact_data: Mapping[str, Scalar] = field(default_factory=lambda: MappingProxyType({}))
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.statement_key, str) or not self.statement_key:
+            raise TypeError("claim.statement_key must be a non-empty string")
+        if not isinstance(self.truth, ClaimTruth):
+            raise TypeError("claim.truth must be a ClaimTruth")
+        if not isinstance(self.secrecy, Secrecy):
+            raise TypeError("claim.secrecy must be a Secrecy")
+        if not isinstance(self.display, ClaimDisplay):
+            raise TypeError("claim.display must be a ClaimDisplay")
+        object.__setattr__(
+            self,
+            "subjects",
+            normalize_entity_refs(self.subjects, field="claim.subjects"),
+        )
+        object.__setattr__(self, "data", normalize_scalar_mapping(self.data, field="claim.data"))
+        if self.fact_kind is not None:
+            object.__setattr__(
+                self,
+                "fact_kind",
+                require_id(self.fact_kind, field="claim.fact_kind"),
+            )
+        object.__setattr__(
+            self,
+            "fact_data",
+            normalize_scalar_mapping(self.fact_data, field="claim.fact_data"),
+        )
+        if self.fact_kind is None and self.fact_data:
+            raise ValueError("claim.fact_data requires claim.fact_kind")
+
+
+@dataclass(frozen=True, slots=True)
+class ReplyDefinition:
+    """One reply option attached to a message."""
+
+    id: str
+    cost_ap: int
+    effects: tuple[Effect, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "id", require_id(self.id, field="reply.id"))
+        if isinstance(self.cost_ap, bool) or not isinstance(self.cost_ap, int):
+            raise TypeError("reply.cost_ap must be an int")
+        if self.cost_ap < 0:
+            raise ValueError("reply.cost_ap must be non-negative")
+        object.__setattr__(self, "effects", tuple(self.effects))
+
+
+@dataclass(frozen=True, slots=True)
+class MessageDefinition:
+    """Content definition of one kind of message."""
+
+    id: str
+    category: MessageCategory
+    channel: Channel
+    delivery: DeliveryMode
+    claim: ClaimTemplate
+    replies: tuple[ReplyDefinition, ...]
+    sender_id: str | None = None
+    urgency: int = 2
+    importance: int = 2
+    reliability: int = 2
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "id", require_id(self.id, field="message.id"))
+        if not isinstance(self.category, MessageCategory):
+            raise TypeError("message.category must be a MessageCategory")
+        if not isinstance(self.channel, Channel):
+            raise TypeError("message.channel must be a Channel")
+        if not isinstance(self.delivery, DeliveryMode):
+            raise TypeError("message.delivery must be a DeliveryMode")
+        if not isinstance(self.claim, ClaimTemplate):
+            raise TypeError("message.claim must be a ClaimTemplate")
+        if self.sender_id is not None:
+            object.__setattr__(
+                self,
+                "sender_id",
+                require_id(self.sender_id, field="message.sender_id"),
+            )
+        for name, value, maximum in (
+            ("urgency", self.urgency, 4),
+            ("importance", self.importance, 3),
+            ("reliability", self.reliability, 3),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise TypeError(f"message.{name} must be an int")
+            if not 1 <= value <= maximum:
+                raise ValueError(f"message.{name} must be in 1..{maximum}")
+        replies = tuple(self.replies)
+        seen: set[str] = set()
+        for reply in replies:
+            if not isinstance(reply, ReplyDefinition):
+                raise TypeError("message.replies must contain ReplyDefinition values")
+            if reply.id in seen:
+                raise ValueError(f"duplicate reply id in message {self.id}: {reply.id}")
+            seen.add(reply.id)
+        object.__setattr__(self, "replies", replies)
+
+
+@dataclass(frozen=True, slots=True)
+class ActionDefinition:
+    """Content definition of a phase-bound action."""
+
+    id: str
+    phase: Phase
+    cost_ap: int
+    effects: tuple[Effect, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "id", require_id(self.id, field="action.id"))
+        if not isinstance(self.phase, Phase):
+            raise TypeError("action.phase must be a Phase")
+        if isinstance(self.cost_ap, bool) or not isinstance(self.cost_ap, int):
+            raise TypeError("action.cost_ap must be an int")
+        if self.cost_ap < 0:
+            raise ValueError("action.cost_ap must be non-negative")
+        object.__setattr__(self, "effects", tuple(self.effects))
+
+
+@dataclass(frozen=True, slots=True)
+class LetterTopicDefinition:
+    """Content definition of a letter the player may write."""
+
+    id: str
+    recipient_id: str
+    cost_ap: int
+    reply_message_id: str
+    reply_delay_ticks: int = 1
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "id", require_id(self.id, field="letter_topic.id"))
+        object.__setattr__(
+            self,
+            "recipient_id",
+            require_id(self.recipient_id, field="letter_topic.recipient_id"),
+        )
+        object.__setattr__(
+            self,
+            "reply_message_id",
+            require_id(self.reply_message_id, field="letter_topic.reply_message_id"),
+        )
+        if isinstance(self.cost_ap, bool) or not isinstance(self.cost_ap, int):
+            raise TypeError("letter_topic.cost_ap must be an int")
+        if self.cost_ap < 0:
+            raise ValueError("letter_topic.cost_ap must be non-negative")
+        if isinstance(self.reply_delay_ticks, bool) or not isinstance(self.reply_delay_ticks, int):
+            raise TypeError("letter_topic.reply_delay_ticks must be an int")
+        if self.reply_delay_ticks < 0:
+            raise ValueError("letter_topic.reply_delay_ticks must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
 class ScenarioStart:
     """The starting political situation in a presentation-independent form."""
 
@@ -118,7 +400,22 @@ class ContentPort(TextPort, Protocol):
     @property
     def turn_rules(self) -> TurnRules: ...
 
+    @property
+    def information_rules(self) -> InformationRules: ...
+
     def scenario_start(self) -> ScenarioStart: ...
+
+    def message_definition(self, message_id: str) -> MessageDefinition: ...
+
+    def message_definitions(self) -> tuple[MessageDefinition, ...]: ...
+
+    def action_definition(self, action_id: str) -> ActionDefinition: ...
+
+    def action_definitions(self) -> tuple[ActionDefinition, ...]: ...
+
+    def letter_topic(self, topic_id: str) -> LetterTopicDefinition: ...
+
+    def letter_topics(self) -> tuple[LetterTopicDefinition, ...]: ...
 
     def build_map_view(
         self,

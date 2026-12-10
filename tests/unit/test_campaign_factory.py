@@ -15,7 +15,7 @@ def test_new_campaign_is_built_from_content(registry: ContentRegistry) -> None:
     assert state.meta.campaign_seed == 7
     assert state.meta.scenario_id == "start_300bc"
     assert state.meta.content_version == "0.1.0"
-    assert state.meta.schema_version == 2
+    assert state.meta.schema_version == 3
     assert state.meta.created_tick == 0
 
     assert state.tick == 0
