@@ -622,7 +622,7 @@ effects:
   расчётом hash и после успешной команды, поэтому save/load продолжает ту же
   последовательность.
 - `schema_version` поднят до 2; миграции v1 → v2 нет до релиза. (Инкремент 4
-  поднял схему до 3; см. 16.3 и ADR-0016.)
+  поднял схему до 3, инкремент 5 — до 4; см. 16.3 и ADR-0016, ADR-0018.)
 
 ---
 
@@ -789,7 +789,7 @@ NPC AI использует только `Belief`. Игрок — тоже, че
 
 Не реализовано: 68 шаблонов, генератор слухов, NPC beliefs/AI, движок
 расследований, дедлайны и авторазрешение писем, LLM. Решение и границы —
-ADR-0015; формат сейва — ADR-0016.
+ADR-0015; формат сейва — ADR-0018.
 
 ---
 
@@ -1156,6 +1156,59 @@ RuleSet (эффективные правила)
 - Может быть оспорено, изменено, скрыто.
 - В каркасе — базовое завещание; сложные споры позже.
 
+### 13.10. Реализация инкремента 5
+
+Домен:
+
+- `domain/dynasty/`: `BirthDate`, `Character`, `Gens`, `Will`, `Rivalry`,
+  `DynastyState`, `LifeStagePolicy`, `MortalityRules`, `SuccessionRules`,
+  `legal_heir`/`resolve_heir`, `roll_deaths`.
+- `DynastyState.active_character_id` — одновременно actor ID знаний и команд;
+  отдельного `player` нет. Умершие персонажи остаются в `characters`.
+- Возраст считается по игровому году; `BirthDate` не использует `datetime` и
+  поддерживает BC/AD без нулевого года.
+- Жизненные фазы, длительность хода и ОД берутся из `balance.yaml`:
+  детство — 24 тика/1 ОД, cursus — 2/2, полная игра — 1/3 (тестовые значения).
+
+Смертность и наследование:
+
+- `roll_deaths` проверяет риск раз в год в полумесяц рождения, поток
+  `lifecycle`, целые части на 10 000, стабильный порядок ID.
+- `application/resolvers/succession.py::apply_death` фиксирует смерть, факт и
+  хронику, выбирает наследника, переносит карту-восприятие, добавляет запись
+  архива, создаёт вражду обойдённого родича и меняет активного персонажа.
+- Завещание переопределяет агнатическую примогенитуру; при отсутствии
+  наследника — `EndgameReason.GENS_EXTINCT`.
+- `TurnEngine` прерывает прожиг тиков при смерти активного персонажа;
+  наследник начинает новый ход со следующего тика.
+
+Архив:
+
+- `InformationState.archives` хранит `ArchiveEntry` (`letter`, `will`,
+  `record`); архив не является базой знаний и не передаёт тайны умершего.
+- `ArchiveMessage` сохраняет письмо без затрат ОД; `prune_history` не удаляет
+  архивные письма.
+- `WriteWill` стоит `will_cost_ap` из `balance.yaml` и добавляет запись
+  завещания в архив.
+
+Старт и UI:
+
+- `GameSession.new`/`restart` принимают `dynasty_id`/`character_id`;
+  `CLI`/`simlab` — `--dynasty`/`--character`.
+- `campaign_factory` выбирает род и персонажа, вычисляет фазу и создаёт
+  `DynastyState`; `campaign_id` включает вариант `<gens>:<character>`.
+- `DynastyChoiceView`/`CharacterChoiceView` — presentation-safe DTO;
+  `DynastySelectScreen` выбирает род и персонажа.
+- `FamilyScreen` показывает членов рода, детали, завещание, наследников и
+  архив; открывается с карты по `F`.
+- `DeskScreen` архивирует выбранное письмо кнопкой и клавишей `A`.
+- `MapScreen` показывает причину финала; `top_bar.py` — имя, род, фазу и
+  возраст.
+
+Границы: браки, рождения, здоровье, наследование активов и долгов, оспаривание
+завещания, наследование тайн, ручные слоты и канонический контент династий не
+реализованы. Тестовые роды и персонажи помечены `TODO(content)`.
+
 ---
 
 ## 14. Обязательства и планировщик
@@ -1295,8 +1348,9 @@ RuleSet (эффективные правила)
   конверт и индекс для инструментов. Зеркальные значения (`campaign_id`,
   `campaign_seed`, `turn`, `date`) должны совпадать и проверяются при загрузке.
 - `state.information` содержит `facts`, `claims`, `beliefs`, `messages`,
-  `secrets`, `investigations`, `sequences`; `state.obligations` содержит
-  `sequences`. Формат — схема 3 (ADR-0016).
+  `secrets`, `investigations`, `sequences`, `archives`; `state.obligations`
+  содержит `sequences`; `state.dynasty` содержит `active_character_id`, `gens`,
+  `characters`, `wills`, `rivalries`. Формат — схема 4 (ADR-0018).
 - `saved_at` — системное время только в конверте, не в игровом состоянии и не в hash.
 - Загрузка проверяет Pydantic-схему конверта, доменные инварианты, зеркала и
   пересчитанный `state_hash`; ошибки типизированы и имеют ключ локализации.
@@ -1308,8 +1362,9 @@ RuleSet (эффективные правила)
   `SENATOR_OF_ROME_SAVE_DIR`. Слоты: `quicksave.json`,
   `autosave_0.json`..`autosave_2.json`, `manual_1.json`..`manual_99.json`.
 - JSON с `indent=2` для читаемости; хэш считается по компактной канонической форме.
-- `content_version` должен совпадать точно. Схема 3 читается и пишется как есть;
-  схема 2 мигрирует в 3 при чтении; схема 1 и схемы из будущего отклоняются.
+- `content_version` должен совпадать точно. Схема 4 читается и пишется как есть;
+  схема 3 мигрирует в 4, схема 2 — в 3 и затем в 4; схема 1 и схемы из будущего
+  отклоняются.
 - Размер сейва контролируется retention; при росте > целевого — переход на msgpack/zstd (новый ADR).
 
 ### 16.4. Миграции
@@ -1319,6 +1374,10 @@ RuleSet (эффективные правила)
   функции над сырым JSON; доменный кодек видит только текущую форму.
 - Реализована миграция v2 → v3 (ADR-0016): добавляет поля `information.*` и
   `obligations.sequences`, поднимает `meta.schema_version`.
+- Реализована миграция v3 → v4 (ADR-0018): заменяет технического игрока
+  династией (`gens`, `characters`, `wills`, `rivalries`), добавляет
+  `information.archives`, `chronicle.entries[*].data` и `endgame.reason`,
+  переименовывает ссылки на актора в знаниях и сообщениях.
 - Сейв новее игры → `SaveIncompatible`, не загружать.
 - Сейв старше → проверить hash по исходному payload, мигрировать, декодировать
   и проверить инварианты. Hash мигрированного payload не сравнивается со старым.
@@ -1983,6 +2042,67 @@ UI:
 расследований, дедлайны/напоминания писем, LLM, экономика, политика, армия,
 полноценная династия и ручные слоты сохранения.
 
+### 22.6. Текущее состояние: династия, наследование и schema 4 (2026-12-11)
+
+Династия:
+
+- `domain/dynasty/`: `BirthDate`, `Character` (пол, родители, законность,
+  скрытая личность, черты, жизнь/смерть), `Gens`, `Will`, `Rivalry`,
+  `DynastyState`, `LifeStagePolicy`, `MortalityRules`, `SuccessionRules`.
+- `active_character_id` — единый actor ID для знаний, сообщений и команд;
+  технический `player` удалён.
+- `TurnEngine` пересчитывает жизненную фазу по возрасту и берёт длительность
+  хода/ОД из `balance.yaml`.
+- `roll_deaths` — ежегодная проверка в день рождения, поток `lifecycle`,
+  стабильный порядок, целые части на 10 000.
+- `application/resolvers/succession.py::apply_death` — смерть, факт, хроника,
+  агнатическая примогенитура, завещание, перенос карты-восприятия, архив,
+  вражда обойдённого, `GENS_EXTINCT`.
+- `TurnEngine` прерывает ход при смерти активного персонажа; наследник
+  начинает новый ход со следующего тика.
+- Команды `WriteWill` и `ArchiveMessage`; архив защищён от `prune_history`.
+- Контент: `content/core/families.yaml`, `traits.yaml`, `laws.yaml`, блок
+  `dynasty` в `balance.yaml`; тестовые данные помечены `TODO(content)`.
+- Старт: `dynasty_id`/`character_id` в `GameSession`, `--dynasty`/`--character`
+  в CLI/simlab; `campaign_id` включает вариант рода и персонажа.
+
+Сейвы:
+
+- `schema_version = 4`; `state.dynasty` хранит `gens`, `characters`, `wills`,
+  `rivalries`; `state.information.archives`; `chronicle.entries[*].data`;
+  `endgame.reason`.
+- Миграция v3 → v4 заменяет `dynasty.player` на `migrated_gens` /
+  `migrated_player` (дата рождения `-340`, `TODO(migration)`), переименовывает
+  ссылки на актора, добавляет пустой архив и причину финала.
+- Цепочка миграций: v2 → v3 → v4; v1 и схемы из будущего отклоняются.
+
+UI:
+
+- `DynastySelectScreen` — выбор рода и персонажа из стартового меню.
+- `FamilyScreen` — род, детали, завещание, наследники, архив; открывается с
+  карты по `F`, закрывается `Esc`.
+- `DeskScreen` — архивация письма кнопкой и клавишей `A`.
+- `MapScreen` и `top_bar.py` показывают род, возраст, фазу и причину финала.
+- `LetterView` дополнен `can_archive`/`archived`; `WillView` — `heir_id`;
+  `PlayerView` — `will_cost_ap`, `will_ap_label`, `can_write_will`.
+
+Проверки:
+
+- `python -m pytest` — 328 тестов.
+- `python -m mypy src` — 113 файлов без ошибок.
+- `python -m ruff check src tests`, `ruff format --check src tests`.
+- `python tools/content_lint.py` — schema 4, 61 провинция, 9600 тиков.
+- `python -m senator_of_rome check --seed 42` — hash
+  `sha256:d36d1f944f62c4fa457841382db5a0160e4212708a3ee58083c6e7126bc5282f`.
+- `python -m senator_of_rome.simlab run --seed 42 --years 400 --policy idle` —
+  финал на tick 984 (`gens_extinct`), hash
+  `sha256:0f8b8fad27c0b75d6194b429b75afce1865d689e19eecc3fe307a3b0232eef98`.
+- Решения: ADR-0017 (династия и архив), ADR-0018 (schema 4).
+
+Не реализовано: браки и рождения, здоровье/болезни/раны, наследование активов
+и долгов, оспаривание завещания, наследование тайн, ручные слоты, канонический
+контент династий, экономика, политика, армия, семена, NPC AI и LLM.
+
 ---
 
 ## 23. Риски и открытые вопросы
@@ -2064,6 +2184,8 @@ UI:
 | [ADR-0014](adr/0014-pygame-shell-and-map-screen.md) | Pygame-оболочка, стартовое меню и экран карты |
 | [ADR-0015](adr/0015-information-pipeline.md) | Информационный конвейер: факты, утверждения, сообщения и знания |
 | [ADR-0016](adr/0016-save-schema-3.md) | Схема сейва 3 и миграция v2 → v3 |
+| [ADR-0017](adr/0017-dynasty-succession-archive.md) | Династия: жизненные фазы, смертность, наследование и архив |
+| [ADR-0018](adr/0018-save-schema-4.md) | Схема сейва 4 и миграция v3 → v4 |
 
 ### 24.3. Быстрая схема хода
 

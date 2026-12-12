@@ -88,6 +88,8 @@ def test_letter_view_has_no_truth_layer_fields(registry: ContentRegistry) -> Non
         "unread",
         "can_read",
         "replies",
+        "can_archive",
+        "archived",
     }
     assert "claim_ids" not in names
     assert "fact_id" not in names

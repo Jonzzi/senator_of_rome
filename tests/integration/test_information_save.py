@@ -27,9 +27,9 @@ from senator_of_rome.application.resolvers.information import (
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.core.serialization import state_hash
 from senator_of_rome.infrastructure.persistence.json_save import JsonSaveRepository
+from senator_of_rome.infrastructure.persistence.state_codec import encode_state
 
 FIXED_NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
-ACTOR = "player"
 QUICKSAVE = SaveSlot(SaveSlotKind.QUICKSAVE)
 
 
@@ -44,15 +44,16 @@ def _repository(tmp_path: Path, registry: ContentRegistry) -> JsonSaveRepository
 
 
 def _deliver_report(session: GameSession, registry: ContentRegistry) -> str:
+    actor = session.state.dynasty.active_character_id
     message = schedule_message(
         session.state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=actor,
         delay_ticks=0,
     )
     deliver_due(
         session.state,
-        actor_id=ACTOR,
+        actor_id=actor,
         tick=session.state.tick,
         rules=registry.information_rules,
     )
@@ -105,7 +106,18 @@ def _v2_payload(
     payload = json.loads(path.read_text(encoding="utf-8"))
     legacy = copy.deepcopy(payload["state"])
     legacy["meta"]["schema_version"] = 2  # type: ignore[index]
+    legacy["dynasty"] = {
+        "player": {
+            "actor_id": "player",
+            "gens_id": None,
+            "character_id": None,
+            "life_stage": "full",
+        }
+    }
     information = legacy["information"]
+    knowledge_entry = next(iter(information["knowledge"].values()))  # type: ignore[index,union-attr]
+    knowledge_entry["actor_id"] = "player"
+    information["knowledge"] = {"player": knowledge_entry}  # type: ignore[index]
     for key in (
         "facts",
         "claims",
@@ -113,17 +125,21 @@ def _v2_payload(
         "messages",
         "secrets",
         "investigations",
+        "archives",
         "sequences",
     ):
         information.pop(key, None)  # type: ignore[union-attr]
     legacy["obligations"].pop("sequences", None)  # type: ignore[union-attr]
+    for entry in legacy["chronicle"]["entries"]:  # type: ignore[index]
+        entry.pop("data", None)
+    legacy["endgame"].pop("reason", None)  # type: ignore[union-attr]
     payload["schema_version"] = 2
     payload["state"] = legacy
     payload["state_hash"] = state_hash(legacy)
     return path, payload, legacy
 
 
-def test_schema_2_save_is_migrated_to_schema_3(
+def test_schema_2_save_is_migrated_to_the_current_schema(
     tmp_path: Path,
     registry: ContentRegistry,
 ) -> None:
@@ -134,17 +150,24 @@ def test_schema_2_save_is_migrated_to_schema_3(
 
     loaded = GameSession.load(registry, repository, QUICKSAVE)
 
-    assert loaded.state.meta.schema_version == 3
+    assert loaded.state.meta.schema_version == registry.schema_version
     assert loaded.state.information.facts == {}
     assert loaded.state.information.claims == {}
     assert loaded.state.information.beliefs == ()
     assert loaded.state.information.messages == ()
     assert loaded.state.information.secrets == {}
     assert loaded.state.information.investigations == {}
+    assert loaded.state.information.archives == {}
     assert loaded.state.information.sequences == {}
     assert loaded.state.obligations.sequences == {}
-    assert loaded.state == session.state
-    assert loaded.state_hash() == session.state_hash()
+    assert loaded.state.dynasty.active_character_id == "migrated_player"
+    assert loaded.state.dynasty.active_character.gens_id == "migrated_gens"
+    assert loaded.state.dynasty.active_character.birth.year == -340
+    assert loaded.state.dynasty.active_gens.succession_law == "agnatic_primogeniture"
+    assert loaded.state.dynasty.wills == {}
+    assert loaded.state.dynasty.rivalries == {}
+    assert loaded.state.information.for_actor("migrated_player").known_provinces
+    assert loaded.state_hash() == state_hash(encode_state(loaded.state))
 
 
 def test_schema_2_save_with_a_bad_legacy_hash_is_rejected(

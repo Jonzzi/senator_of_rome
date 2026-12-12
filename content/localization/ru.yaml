@@ -260,6 +260,10 @@ life_stage:
   full:
     name: Сенатор
 
+sex:
+  male: мужчина
+  female: женщина
+
 phase:
   letters:
     name: Письма
@@ -290,6 +294,8 @@ ui:
     ap_format: "{label}: {remaining}/{total}"
     phase_format: "Фаза: {phase}"
     status: "{turn}   ·   {phase}   ·   {ap}"
+    identity: "{name} · {gens}"
+    stage_age: "{stage} · {age}"
   action:
     advance_phase: Следующая фаза
     end_turn: Конец хода
@@ -305,6 +311,8 @@ ui:
     title: Кампания завершена
     date_format: "Последний год: {year} г. {era}"
     to_menu: В главное меню
+    reason_campaign_end: Кампания дошла до конца истории.
+    reason_gens_extinct: Род угас. Наследников больше нет.
   tooltip:
     owner: "Владелец: {owner}"
     owner_unknown: "Владелец: неизвестен"
@@ -318,6 +326,9 @@ ui:
     message_answered: Ответ отправлен
     letter_sent: Письмо написано
     action_done: Действие выполнено
+    message_archived: Письмо сохранено в архиве
+    will_written: Завещание составлено
+    heir_changed: Наследник вступил в права
   desk:
     title: Стол сенатора
     messages: Письма
@@ -329,15 +340,50 @@ ui:
     close: Закрыть
     reply: Ответить
     read: Прочитать
+    archive: В архив
+    archived: В архиве
     ap_cost: "{cost} ОД"
     unknown_sender: Неизвестный отправитель
     status:
       queued: Новое
       read: Прочитано
       answered: Отвечено
+  family:
+    title: Семья и архив
+    members: Члены рода
+    archive: Семейный архив
+    will: Завещание
+    no_archive: В архиве пока пусто.
+    no_will: Завещание не составлено.
+    will_heir: "Наследник по завещанию: {name}"
+    will_written: "Составлено: {date}"
+    write_will: Назначить наследника
+    no_heirs: Нет живых родственников, достойных завещания.
+    age: "{age} лет"
+    sex: "Пол: {sex}"
+    traits: "Черты: {traits}"
+    no_traits: "Без особых черт"
+    father: "Отец: {name}"
+    mother: "Мать: {name}"
+    dead: умер
+    active: текущий персонаж
+    close: Закрыть
+  dynasty_select:
+    title: Выбор династии
+    subtitle: Кого вы поведёте через четыреста лет истории?
+    dynasties: Династии
+    characters: Персонажи
+    start: Начать кампанию
+    back: Назад
+    age: "{age} лет"
+    stage: "{stage}"
+    law: "Закон рода: {law}"
+    default: Стартовый персонаж
+    no_selection: Выберите род и персонажа.
   map:
     desk: Письма ({count})
     desk_empty: Стол
+    family: Семья
   save:
     quicksave: Быстрое сохранение
     autosave: Автосохранение
@@ -378,6 +424,10 @@ command:
     reply_message_missing: Ответное письмо не настроено в контенте
     unsupported_recipient: Получатель письма не поддерживается
     queue_full: Слишком много писем — сначала разберитесь с текущими
+    unknown_character: Персонаж не найден
+    cannot_inherit: Этот персонаж не может наследовать
+    will_too_expensive: Недостаточно ОД для составления завещания
+    message_not_archivable: Это письмо нельзя сохранить в архиве
 
 # TODO(content): placeholder correspondent, messages, actions and letter topics.
 correspondent:
@@ -445,6 +495,14 @@ message:
   test_harvest_reply:
     text: >-
       Благодарю за письмо. Пришлю подробный отчёт о запасах к концу месяца.
+  kin_death_notice:
+    text: >-
+      В вашей семье траур. Один из родственников умер, и дела рода требуют
+      вашего внимания.
+  rivalry_notice:
+    text: >-
+      Родственник считает, что его обошли при наследовании. Он не спешит
+      показывать обиду открыто.
 
 action:
   consult_rumors:
@@ -455,3 +513,74 @@ letter_topic:
   test_ask_harvest:
     name: Спросить о запасах
     description: Написать управляющему и запросить отчёт о хлебе.
+
+# TODO(content): test-only names. Replace with authored families and traits.
+gens:
+  test_gens_valeria:
+    name: Валерии
+  test_gens_cornelia:
+    name: Корнелии
+
+character:
+  test_char_valerius_pater:
+    name: Валерий Старший
+  test_char_manius:
+    name: Маний Валерий
+  test_char_servius:
+    name: Сервий Валерий
+  test_char_lucius:
+    name: Луций Валерий
+  test_char_marcus:
+    name: Марк Валерий
+  test_char_gaius:
+    name: Гай Валерий
+  test_char_quintus:
+    name: Квинт Валерий
+  test_char_cornelius_pater:
+    name: Корнелий Старший
+  test_char_aulus:
+    name: Авл Корнелий
+  test_char_gnaeus:
+    name: Гней Корнелий
+  test_char_servilia:
+    name: Сервилия
+  test_char_decimus:
+    name: Децим Корнелий
+  test_char_tiberius:
+    name: Тиберий Корнелий
+  test_char_publius:
+    name: Публий Корнелий
+
+trait:
+  test_trait_proud:
+    name: Гордый
+  test_trait_loyal:
+    name: Верный
+  test_trait_cautious:
+    name: Осторожный
+  test_trait_ambitious:
+    name: Честолюбивый
+
+law:
+  agnatic_primogeniture:
+    name: Агнатическое первородство
+    description: Старший законный сын наследует дело и имя отца.
+
+archive:
+  letter:
+    title: Письмо
+    note: Письмо сохранено в семейном архиве.
+  will:
+    title: Завещание
+    note: Завещание хранится в семейном архиве.
+  record:
+    title: Семейная запись
+    note: Запись о событиях рода.
+  succession:
+    title: Запись о наследовании
+    note: Наследник вступил в права.
+
+chronicle:
+  character_died: В роду умер близкий человек.
+  succession: Наследник принял дела рода.
+  gens_extinct: Род угас.

@@ -8,7 +8,7 @@ from senator_of_rome.application.ports.saves import SaveSlot, SaveSlotKind
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.infrastructure.persistence.json_save import JsonSaveRepository
 
-MID_CAMPAIGN_TICK = 4800
+MID_CAMPAIGN_TICK = 480
 LAST_TICK = 9599
 
 
@@ -34,11 +34,12 @@ def test_full_campaign_is_deterministic_across_a_mid_campaign_save_load(
     reference = GameSession.new(registry, campaign_seed=42)
     _run_until_tick_or_finish(reference, LAST_TICK + 1)
 
+    # Mortal characters with no births cannot fill 400 years: the run ends when
+    # the gens dies out. Determinism must hold for that ending too.
     assert reference.state.endgame.is_finished
-    assert reference.state.tick == LAST_TICK
-    assert reference.state.endgame.finished_tick == LAST_TICK
-    assert len(reference.journal) == 500
-    assert reference.journal[-1].sequence == 9600
+    assert reference.state.endgame.is_extinct
+    assert reference.state.tick < LAST_TICK
+    assert reference.state.endgame.finished_tick == reference.state.tick
 
     repository = _repository(tmp_path, registry)
     interrupted = GameSession.new(registry, campaign_seed=42)
@@ -58,7 +59,6 @@ def test_full_campaign_is_deterministic_across_a_mid_campaign_save_load(
 
     assert resumed.state_hash() == reference.state_hash()
     assert resumed.state == reference.state
-    assert resumed.state.tick == LAST_TICK
-    assert resumed.state.endgame.finished_tick == LAST_TICK
-    assert len(resumed.journal) == 500
-    assert resumed.journal[-1].sequence == 9600
+    assert resumed.state.endgame.finished_tick == reference.state.endgame.finished_tick
+    assert resumed.journal[-1].sequence == reference.journal[-1].sequence
+    assert len(resumed.journal) == len(reference.journal)

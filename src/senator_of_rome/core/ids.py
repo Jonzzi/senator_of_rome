@@ -36,19 +36,24 @@ def derive_campaign_id(
     campaign_seed: int,
     scenario_id: str,
     content_version: str,
+    variant: str = "",
 ) -> CampaignId:
     """Derive a stable campaign id from the inputs that define a new run.
 
     The id is deterministic so replaying the same seed and content produces the
-    same campaign identity and state hash.
+    same campaign identity and state hash. ``variant`` distinguishes starting
+    characters without changing the identity of campaigns created without one.
     """
     seed = require_int(campaign_seed, field="campaign_seed")
     if seed < 0:
         raise ValueError(f"campaign_seed must be non-negative, got {seed}")
     scenario = require_id(scenario_id, field="scenario_id")
     version = require_str(content_version, field="content_version")
-    material = f"{seed}:{scenario}:{version}".encode()
-    digest = hashlib.blake2b(material, digest_size=12).hexdigest()
+    suffix = require_str(variant, field="variant", allow_empty=True)
+    material = f"{seed}:{scenario}:{version}"
+    if suffix:
+        material = f"{material}:{suffix}"
+    digest = hashlib.blake2b(material.encode(), digest_size=12).hexdigest()
     return CampaignId(f"campaign_{digest}")
 
 

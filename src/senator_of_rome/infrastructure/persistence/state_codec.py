@@ -23,10 +23,15 @@ from senator_of_rome.core.serialization import to_jsonable
 from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.campaign.meta import CampaignMeta
 from senator_of_rome.domain.campaign.state import CampaignState
-from senator_of_rome.domain.dynasty.life_stage import LifeStage
-from senator_of_rome.domain.dynasty.state import DynastyState, PlayerState
+from senator_of_rome.domain.dynasty.birth import BirthDate
+from senator_of_rome.domain.dynasty.character import Character, Personality, Sex
+from senator_of_rome.domain.dynasty.gens import Gens
+from senator_of_rome.domain.dynasty.rivalry import Rivalry
+from senator_of_rome.domain.dynasty.state import DynastyState
+from senator_of_rome.domain.dynasty.will import Will
 from senator_of_rome.domain.endgame.chronicle import ChronicleEntry, ChronicleState
-from senator_of_rome.domain.endgame.state import CampaignStatus, EndgameState
+from senator_of_rome.domain.endgame.state import CampaignStatus, EndgameReason, EndgameState
+from senator_of_rome.domain.information.archive import ArchiveEntry, ArchiveKind
 from senator_of_rome.domain.information.beliefs import Belief, Confidence
 from senator_of_rome.domain.information.claims import Claim, ClaimDisplay, ClaimTruth
 from senator_of_rome.domain.information.facts import Fact, Secrecy
@@ -123,6 +128,13 @@ def _optional_integer(mapping: Mapping[str, object], key: str, field: str) -> in
         return None
     if isinstance(value, bool) or not isinstance(value, int):
         raise StateDecodeError(f"{field}.{key}: expected integer or null")
+    return value
+
+
+def _boolean(mapping: Mapping[str, object], key: str, field: str) -> bool:
+    value = _required(mapping, key, field)
+    if not isinstance(value, bool):
+        raise StateDecodeError(f"{field}.{key}: expected boolean, got {type(value).__name__}")
     return value
 
 
@@ -268,6 +280,20 @@ def _decode_secret(value: object, field: str) -> Secret:
     )
 
 
+def _decode_archive(value: object, field: str) -> ArchiveEntry:
+    data = _mapping(value, field)
+    source = _optional_string(data, "source_message_id", field)
+    return ArchiveEntry(
+        id=_string(data, "id", field),
+        gens_id=GensId(_string(data, "gens_id", field)),
+        kind=ArchiveKind(_string(data, "kind", field)),
+        created_tick=Tick(_integer(data, "created_tick", field)),
+        title_key=_string(data, "title_key", field),
+        note_key=_string(data, "note_key", field),
+        source_message_id=None if source is None else MessageId(source),
+    )
+
+
 def _decode_investigation(value: object, field: str) -> Investigation:
     data = _mapping(value, field)
     layers = tuple(SecretLayer(item) for item in _string_tuple(data, "discovered_layers", field))
@@ -351,18 +377,102 @@ def _decode_world(value: object) -> WorldState:
     )
 
 
+def _decode_birth(value: object, field: str) -> BirthDate:
+    data = _mapping(value, field)
+    return BirthDate(
+        year=_integer(data, "year", field),
+        month=_integer(data, "month", field),
+        half=_integer(data, "half", field),
+    )
+
+
+def _decode_personality(value: object, field: str) -> Personality:
+    data = _mapping(value, field)
+    return Personality(
+        ambition=_integer(data, "ambition", field),
+        loyalty=_integer(data, "loyalty", field),
+        bond=_integer(data, "bond", field),
+    )
+
+
+def _decode_gens(value: object, field: str) -> Gens:
+    data = _mapping(value, field)
+    return Gens(
+        id=GensId(_string(data, "id", field)),
+        succession_law=_string(data, "succession_law", field),
+    )
+
+
+def _decode_character(value: object, field: str) -> Character:
+    data = _mapping(value, field)
+    father = _optional_string(data, "father_id", field)
+    mother = _optional_string(data, "mother_id", field)
+    death_tick = _optional_integer(data, "death_tick", field)
+    return Character(
+        id=CharacterId(_string(data, "id", field)),
+        gens_id=GensId(_string(data, "gens_id", field)),
+        birth=_decode_birth(_required(data, "birth", field), f"{field}.birth"),
+        sex=Sex(_string(data, "sex", field)),
+        father_id=None if father is None else CharacterId(father),
+        mother_id=None if mother is None else CharacterId(mother),
+        legitimate=_boolean(data, "legitimate", field),
+        traits=_string_tuple(data, "traits", field),
+        personality=_decode_personality(
+            _required(data, "personality", field),
+            f"{field}.personality",
+        ),
+        alive=_boolean(data, "alive", field),
+        death_tick=None if death_tick is None else Tick(death_tick),
+    )
+
+
+def _decode_will(value: object, field: str) -> Will:
+    data = _mapping(value, field)
+    return Will(
+        id=_string(data, "id", field),
+        testator_id=CharacterId(_string(data, "testator_id", field)),
+        heir_id=CharacterId(_string(data, "heir_id", field)),
+        written_tick=Tick(_integer(data, "written_tick", field)),
+    )
+
+
+def _decode_rivalry(value: object, field: str) -> Rivalry:
+    data = _mapping(value, field)
+    return Rivalry(
+        id=_string(data, "id", field),
+        character_id=CharacterId(_string(data, "character_id", field)),
+        against_id=CharacterId(_string(data, "against_id", field)),
+        reason_key=_string(data, "reason_key", field),
+        created_tick=Tick(_integer(data, "created_tick", field)),
+        resentment=_integer(data, "resentment", field),
+        active=_boolean(data, "active", field),
+    )
+
+
 def _decode_dynasty(value: object) -> DynastyState:
     data = _mapping(value, "state.dynasty")
-    player_data = _mapping(_required(data, "player", "state.dynasty"), "state.dynasty.player")
-    gens_id = _optional_string(player_data, "gens_id", "state.dynasty.player")
-    character_id = _optional_string(player_data, "character_id", "state.dynasty.player")
     return DynastyState(
-        player=PlayerState(
-            actor_id=_string(player_data, "actor_id", "state.dynasty.player"),
-            gens_id=None if gens_id is None else GensId(gens_id),
-            character_id=None if character_id is None else CharacterId(character_id),
-            life_stage=LifeStage(_string(player_data, "life_stage", "state.dynasty.player")),
-        )
+        active_character_id=CharacterId(_string(data, "active_character_id", "state.dynasty")),
+        gens=_decode_entity_map(
+            _required(data, "gens", "state.dynasty"),
+            "state.dynasty.gens",
+            _decode_gens,
+        ),
+        characters=_decode_entity_map(
+            _required(data, "characters", "state.dynasty"),
+            "state.dynasty.characters",
+            _decode_character,
+        ),
+        wills=_decode_entity_map(
+            _required(data, "wills", "state.dynasty"),
+            "state.dynasty.wills",
+            _decode_will,
+        ),
+        rivalries=_decode_entity_map(
+            _required(data, "rivalries", "state.dynasty"),
+            "state.dynasty.rivalries",
+            _decode_rivalry,
+        ),
     )
 
 
@@ -426,6 +536,11 @@ def _decode_information(value: object) -> InformationState:
             "state.information.investigations",
             _decode_investigation,
         ),
+        archives=_decode_entity_map(
+            _required(data, "archives", "state.information"),
+            "state.information.archives",
+            _decode_archive,
+        ),
         sequences=_integer_mapping(data, "sequences", "state.information"),
     )
 
@@ -465,6 +580,7 @@ def _decode_chronicle(value: object) -> ChronicleState:
                 tick=Tick(_integer(entry, "tick", field)),
                 event_type=_string(entry, "event_type", field),
                 summary_key=_string(entry, "summary_key", field),
+                data=_scalar_mapping(entry, "data", field),
             )
         )
     return ChronicleState(entries=tuple(chronicle))
@@ -473,9 +589,11 @@ def _decode_chronicle(value: object) -> ChronicleState:
 def _decode_endgame(value: object) -> EndgameState:
     data = _mapping(value, "state.endgame")
     finished_tick = _optional_integer(data, "finished_tick", "state.endgame")
+    reason = _optional_string(data, "reason", "state.endgame")
     return EndgameState(
         status=CampaignStatus(_string(data, "status", "state.endgame")),
         finished_tick=None if finished_tick is None else Tick(finished_tick),
+        reason=None if reason is None else EndgameReason(reason),
     )
 
 

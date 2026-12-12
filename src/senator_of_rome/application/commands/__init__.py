@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from senator_of_rome.application.commands.base import Command
 from senator_of_rome.application.commands.bus import CommandBus
+from senator_of_rome.application.commands.dynasty import ArchiveMessage, WriteWill
 from senator_of_rome.application.commands.handlers import (
     AdvancePhaseHandler,
     AnswerMessageHandler,
+    ArchiveMessageHandler,
     CommandHandler,
     EndTurnHandler,
     PerformActionHandler,
     ReadMessageHandler,
     WriteLetterHandler,
+    WriteWillHandler,
 )
 from senator_of_rome.application.commands.information import (
     AnswerMessage,
@@ -27,6 +30,8 @@ __all__ = [
     "AdvancePhaseHandler",
     "AnswerMessage",
     "AnswerMessageHandler",
+    "ArchiveMessage",
+    "ArchiveMessageHandler",
     "Command",
     "CommandBus",
     "CommandHandler",
@@ -40,4 +45,6 @@ __all__ = [
     "ReadMessageHandler",
     "WriteLetter",
     "WriteLetterHandler",
+    "WriteWill",
+    "WriteWillHandler",
 ]

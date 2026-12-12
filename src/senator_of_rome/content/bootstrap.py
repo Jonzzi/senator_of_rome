@@ -8,6 +8,7 @@ from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.content.validation import (
     validate_balance,
     validate_calendar,
+    validate_dynasties,
     validate_information,
     validate_manifest,
     validate_map,
@@ -44,6 +45,13 @@ def load_validated_registry(content_root: Path) -> ContentRegistry:
         registry.actions,
         registry.letters,
         balance=registry.balance,
+        localization=registry.localization,
+    )
+    validate_dynasties(
+        registry.families,
+        registry.traits,
+        registry.laws,
+        start_year=registry.calendar.start_year,
         localization=registry.localization,
     )
     return registry

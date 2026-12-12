@@ -42,13 +42,21 @@ def _run_ui(args: argparse.Namespace) -> int:
         calendar=registry.calendar_info.calendar,
     )
     seed = args.seed if args.seed is not None else _generate_campaign_seed()
-    session = GameSession.new(registry, campaign_seed=seed, saves=repository)
+    session = GameSession.new(
+        registry,
+        campaign_seed=seed,
+        dynasty_id=args.dynasty,
+        character_id=args.character,
+        saves=repository,
+    )
     application = PygameApp(
         session=session,
         text=registry,
         next_seed=seed,
         generate_seed=_generate_campaign_seed,
     )
+    if args.dynasty is not None or args.character is not None:
+        application.new_campaign(args.dynasty, args.character)
     return application.run()
 
 
@@ -74,6 +82,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="seed for the first campaign (default: random)",
     )
+    parser.add_argument(
+        "--dynasty",
+        default=None,
+        help="starting gens id (default: first authored gens)",
+    )
+    parser.add_argument(
+        "--character",
+        default=None,
+        help="starting character id (default: gens start character)",
+    )
     args = parser.parse_args(arguments)
     if args.seed is not None and args.seed < 0:
         parser.error("--seed must be non-negative")
@@ -86,3 +104,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         message = f"Content failed to load. See the console for details.\n\n{exc}"
         show_fatal_error("Senator of Rome", message)
         return 1
+    except (KeyError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2

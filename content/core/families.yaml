@@ -1,0 +1,136 @@
+# TODO(content): test-only dynasties. Replace with authored families.
+# Birth years use the campaign convention: negative = BC, no year zero.
+format: 1
+dynasties:
+  - id: test_gens_valeria
+    succession_law: agnatic_primogeniture
+    start_character: test_char_manius
+    members:
+      - id: test_char_valerius_pater
+        birth_year: -370
+        sex: male
+        traits: [test_trait_proud]
+        personality:
+          ambition: 40
+          loyalty: 55
+          bond: 70
+      - id: test_char_manius
+        birth_year: -340
+        father: test_char_valerius_pater
+        sex: male
+        traits: [test_trait_cautious]
+        personality:
+          ambition: 60
+          loyalty: 50
+          bond: 60
+      - id: test_char_servius
+        birth_year: -338
+        father: test_char_valerius_pater
+        sex: male
+        traits: [test_trait_loyal]
+        personality:
+          ambition: 30
+          loyalty: 80
+          bond: 55
+      - id: test_char_lucius
+        birth_year: -336
+        father: test_char_valerius_pater
+        sex: male
+        traits: [test_trait_ambitious]
+        personality:
+          ambition: 85
+          loyalty: 30
+          bond: 40
+      - id: test_char_marcus
+        birth_year: -316
+        father: test_char_manius
+        sex: male
+        traits: [test_trait_proud]
+        personality:
+          ambition: 65
+          loyalty: 55
+          bond: 65
+      - id: test_char_gaius
+        birth_year: -312
+        father: test_char_manius
+        sex: male
+        traits: []
+        personality:
+          ambition: 45
+          loyalty: 60
+          bond: 70
+      - id: test_char_quintus
+        birth_year: -310
+        father: test_char_lucius
+        sex: male
+        traits: [test_trait_ambitious]
+        personality:
+          ambition: 75
+          loyalty: 40
+          bond: 45
+  - id: test_gens_cornelia
+    succession_law: agnatic_primogeniture
+    start_character: test_char_aulus
+    members:
+      - id: test_char_cornelius_pater
+        birth_year: -375
+        sex: male
+        traits: [test_trait_loyal]
+        personality:
+          ambition: 35
+          loyalty: 70
+          bond: 60
+      - id: test_char_aulus
+        birth_year: -345
+        father: test_char_cornelius_pater
+        sex: male
+        traits: [test_trait_cautious]
+        personality:
+          ambition: 55
+          loyalty: 60
+          bond: 55
+      - id: test_char_gnaeus
+        birth_year: -342
+        father: test_char_cornelius_pater
+        sex: male
+        traits: [test_trait_proud]
+        personality:
+          ambition: 50
+          loyalty: 50
+          bond: 60
+      - id: test_char_servilia
+        birth_year: -320
+        father: test_char_aulus
+        sex: female
+        traits: []
+        personality:
+          ambition: 40
+          loyalty: 70
+          bond: 80
+      - id: test_char_decimus
+        birth_year: -318
+        father: test_char_aulus
+        sex: male
+        traits: [test_trait_ambitious]
+        personality:
+          ambition: 70
+          loyalty: 45
+          bond: 55
+      - id: test_char_tiberius
+        birth_year: -314
+        father: test_char_aulus
+        sex: male
+        traits: []
+        personality:
+          ambition: 45
+          loyalty: 65
+          bond: 75
+      - id: test_char_publius
+        birth_year: -310
+        father: test_char_gnaeus
+        sex: male
+        traits: [test_trait_cautious]
+        personality:
+          ambition: 40
+          loyalty: 75
+          bond: 50

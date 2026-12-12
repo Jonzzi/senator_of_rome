@@ -34,7 +34,11 @@ from senator_of_rome.domain.information import (
 )
 from senator_of_rome.domain.obligations.state import ObligationStatus
 
-ACTOR = "player"
+
+def _actor(state) -> str:  # type: ignore[no-untyped-def]
+    return state.dynasty.active_character_id
+
+
 PROVINCE_REF = (EntityRef(kind=EntityKind.PROVINCE, entity_id="ostia"),)
 
 
@@ -64,12 +68,12 @@ def _fill_queue(
         schedule_message(
             state,
             _definition(registry, definition_id=f"test_queue_{index}"),
-            recipient=ACTOR,
+            recipient=_actor(state),
             delay_ticks=0,
         )
     deliver_due(
         state,
-        actor_id=ACTOR,
+        actor_id=_actor(state),
         tick=state.tick,
         rules=registry.information_rules,
     )
@@ -81,7 +85,7 @@ def test_schedule_message_creates_a_claim_and_queues_it(registry: ContentRegistr
     message = schedule_message(
         state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=_actor(state),
         delay_ticks=0,
     )
 
@@ -97,7 +101,7 @@ def test_schedule_message_creates_a_claim_and_queues_it(registry: ContentRegistr
 
     delivered = deliver_due(
         state,
-        actor_id=ACTOR,
+        actor_id=_actor(state),
         tick=Tick(0),
         rules=registry.information_rules,
     )
@@ -125,7 +129,7 @@ def test_schedule_message_keeps_objective_fact_and_claim_distinct(
     )
     definition = replace(base, id="test_distorted_report", claim=template)
 
-    schedule_message(state, definition, recipient=ACTOR, delay_ticks=0)
+    schedule_message(state, definition, recipient=_actor(state), delay_ticks=0)
 
     fact = state.information.facts["fact_000001"]
     claim = state.information.claims["claim_000001"]
@@ -161,23 +165,23 @@ def test_deliver_due_respects_the_queue_limit_and_priority(
         _definition(registry, definition_id="test_priority_5", urgency=1, importance=3),
     )
     for definition in definitions:
-        schedule_message(state, definition, recipient=ACTOR, delay_ticks=0)
+        schedule_message(state, definition, recipient=_actor(state), delay_ticks=0)
 
     rules = replace(registry.information_rules, queue_limit=3)
-    delivered = deliver_due(state, actor_id=ACTOR, tick=Tick(0), rules=rules)
+    delivered = deliver_due(state, actor_id=_actor(state), tick=Tick(0), rules=rules)
 
     assert tuple(message.kind for message in delivered) == (
         "test_priority_4",
         "test_priority_3",
         "test_priority_2",
     )
-    assert state.information.unread_count(ACTOR) == 3
+    assert state.information.unread_count(_actor(state)) == 3
     statuses = [message.status for message in state.information.messages]
     assert statuses.count(MessageStatus.QUEUED) == 3
     assert statuses.count(MessageStatus.SCHEDULED) == 3
 
     state.information.mark_read(delivered[0].id, Tick(0))
-    next_delivered = deliver_due(state, actor_id=ACTOR, tick=Tick(0), rules=rules)
+    next_delivered = deliver_due(state, actor_id=_actor(state), tick=Tick(0), rules=rules)
 
     assert tuple(message.kind for message in next_delivered) == ("test_priority_1",)
 
@@ -193,7 +197,7 @@ def test_precheck_effects_rejects_a_full_immediate_queue(registry: ContentRegist
             (QueueMessageEffect(message_id="test_harvest_rumor", delay_ticks=0),),
             registry,
             rules,
-            actor_id=ACTOR,
+            actor_id=_actor(state),
         )
     assert excinfo.value.error.code == "queue_full"
 
@@ -202,7 +206,7 @@ def test_precheck_effects_rejects_a_full_immediate_queue(registry: ContentRegist
         (QueueMessageEffect(message_id="test_harvest_rumor", delay_ticks=1),),
         registry,
         rules,
-        actor_id=ACTOR,
+        actor_id=_actor(state),
     )
 
 
@@ -218,7 +222,7 @@ def test_precheck_effects_rejects_unknown_messages_and_recipients(
             (QueueMessageEffect(message_id="no_such_message"),),
             registry,
             rules,
-            actor_id=ACTOR,
+            actor_id=_actor(state),
         )
     assert missing.value.error.code == "reply_message_missing"
 
@@ -234,7 +238,7 @@ def test_precheck_effects_rejects_unknown_messages_and_recipients(
             ),
             registry,
             rules,
-            actor_id=ACTOR,
+            actor_id=_actor(state),
         )
     assert recipient.value.error.code == "unsupported_recipient"
 
@@ -258,7 +262,7 @@ def test_apply_effects_creates_obligations_facts_and_clamps_ap(
         ),
         registry,
         registry.information_rules,
-        actor_id=ACTOR,
+        actor_id=_actor(state),
     )
 
     assert state.turn.ap_remaining == 2
@@ -278,6 +282,6 @@ def test_apply_effects_creates_obligations_facts_and_clamps_ap(
         (AdjustApEffect(delta=99),),
         registry,
         registry.information_rules,
-        actor_id=ACTOR,
+        actor_id=_actor(state),
     )
     assert state.turn.ap_remaining == state.turn.ap_total

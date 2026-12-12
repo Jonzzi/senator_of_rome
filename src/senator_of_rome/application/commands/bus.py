@@ -116,7 +116,7 @@ class CommandBus:
                 tick=state.tick,
                 command_type=command.command_type,
                 payload=command.to_payload(),
-                actor_id=state.dynasty.player.actor_id,
+                actor_id=state.dynasty.active_character_id,
                 state_hash_before=before_hash,
                 state_hash_after=after_hash,
             )

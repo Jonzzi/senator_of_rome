@@ -11,6 +11,7 @@ from senator_of_rome.core.events import DomainEvent
 from senator_of_rome.core.rng import RngService
 from senator_of_rome.core.time import CampaignCalendar, Tick
 from senator_of_rome.domain.campaign.state import CampaignState
+from senator_of_rome.domain.dynasty.life_stage import LifeStage, LifeStagePolicy
 from senator_of_rome.domain.time.turn import Phase
 
 
@@ -20,6 +21,7 @@ class EndTurnReport:
 
     ticks_processed: int
     campaign_finished: bool
+    active_character_changed: bool = False
 
 
 class TurnEngine:
@@ -29,7 +31,7 @@ class TurnEngine:
     by ``CommandBus``, simlab and tests so turn semantics cannot drift.
     """
 
-    __slots__ = ("_calendar", "_information_rules", "_rules", "_simulation")
+    __slots__ = ("_calendar", "_information_rules", "_life_stage_policy", "_rules", "_simulation")
 
     def __init__(
         self,
@@ -37,11 +39,21 @@ class TurnEngine:
         calendar: CampaignCalendar,
         simulation: SimulationPort,
         information_rules: InformationRules | None = None,
+        life_stage_policy: LifeStagePolicy | None = None,
     ) -> None:
         self._rules = rules
         self._calendar = calendar
         self._simulation = simulation
         self._information_rules = information_rules
+        self._life_stage_policy = life_stage_policy
+
+    def life_stage(self, state: CampaignState) -> LifeStage:
+        """Return the active character's life phase for the current tick."""
+        if self._life_stage_policy is None:
+            return self._rules.default_life_stage
+        year = self._calendar.to_date(state.tick).historical_year
+        age = state.dynasty.active_character.age_at(year)
+        return self._life_stage_policy.stage_for_age(age)
 
     def begin_turn(self, state: CampaignState) -> None:
         """Reset phases and action points for the turn starting at ``state.tick``."""
@@ -50,7 +62,7 @@ class TurnEngine:
         if not self._calendar.contains(state.tick):
             raise ValueError(f"cannot begin a turn outside the campaign: tick {state.tick}")
 
-        stage = state.dynasty.player.life_stage
+        stage = self.life_stage(state)
         remaining = self._calendar.total_ticks - state.tick
         span = min(self._rules.span_for(stage), remaining)
         if span < 1:
@@ -67,7 +79,7 @@ class TurnEngine:
         if self._information_rules is not None:
             deliver_due(
                 state,
-                actor_id=state.dynasty.player.actor_id,
+                actor_id=state.dynasty.active_character_id,
                 tick=state.tick,
                 rules=self._information_rules,
             )
@@ -98,8 +110,9 @@ class TurnEngine:
         span = min(state.turn.span_ticks, self._calendar.total_ticks - start_tick)
         if span < 1:
             raise ValueError(f"turn span must be positive, got {span}")
-        last_processed = start_tick + span - 1
+        actor_at_start = state.dynasty.active_character_id
         events: list[DomainEvent] = []
+        processed = 0
 
         for offset in range(span):
             tick = Tick(start_tick + offset)
@@ -107,15 +120,41 @@ class TurnEngine:
             self._simulation.tick(TickContext(state=state, tick=tick, rng=rng, events=events))
             # TODO(info): route tick events into facts, messages and obligations.
             events.clear()
+            processed += 1
 
+            if state.endgame.is_finished:
+                state.turn.finished = True
+                return EndTurnReport(ticks_processed=processed, campaign_finished=True)
+
+            if state.dynasty.active_character_id != actor_at_start:
+                if tick >= self._calendar.last_tick:
+                    state.endgame.finish(self._calendar.last_tick)
+                    state.turn.finished = True
+                    return EndTurnReport(
+                        ticks_processed=processed,
+                        campaign_finished=True,
+                        active_character_changed=True,
+                    )
+                if self._information_rules is not None:
+                    state.information.prune_history(self._information_rules.history_limit)
+                state.tick = Tick(tick + 1)
+                state.turn.index += 1
+                self.begin_turn(state)
+                return EndTurnReport(
+                    ticks_processed=processed,
+                    campaign_finished=False,
+                    active_character_changed=True,
+                )
+
+        last_processed = start_tick + processed - 1
         if last_processed >= self._calendar.last_tick:
             state.endgame.finish(self._calendar.last_tick)
             state.turn.finished = True
-            return EndTurnReport(ticks_processed=span, campaign_finished=True)
+            return EndTurnReport(ticks_processed=processed, campaign_finished=True)
 
         if self._information_rules is not None:
             state.information.prune_history(self._information_rules.history_limit)
         state.tick = Tick(last_processed + 1)
         state.turn.index += 1
         self.begin_turn(state)
-        return EndTurnReport(ticks_processed=span, campaign_finished=False)
+        return EndTurnReport(ticks_processed=processed, campaign_finished=False)

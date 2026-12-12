@@ -9,15 +9,18 @@ import pygame
 from senator_of_rome.application.commands import (
     AdvancePhase,
     AnswerMessage,
+    ArchiveMessage,
     CommandResult,
     EndTurn,
     PerformAction,
     ReadMessage,
     WriteLetter,
+    WriteWill,
 )
 from senator_of_rome.application.game_session import GameSession
 from senator_of_rome.application.ports.saves import SaveError, SaveSlot, SaveSlotKind
 from senator_of_rome.application.ports.text import TextPort
+from senator_of_rome.application.views.dynasty_view import DynastyChoiceView
 from senator_of_rome.application.views.player_view import PlayerView
 from senator_of_rome.core.results import ErrorInfo
 from senator_of_rome.presentation.pygame_ui.display import (
@@ -28,6 +31,8 @@ from senator_of_rome.presentation.pygame_ui.display import (
 from senator_of_rome.presentation.pygame_ui.fonts import Fonts, load_fonts
 from senator_of_rome.presentation.pygame_ui.screens import (
     DeskScreen,
+    DynastySelectScreen,
+    FamilyScreen,
     MapScreen,
     Screen,
     StartScreen,
@@ -125,10 +130,28 @@ class PygameApp:
     def text(self, key: str) -> str:
         return self._text.text(key)
 
-    def new_campaign(self) -> None:
+    def dynasty_options(self) -> tuple[DynastyChoiceView, ...]:
+        return self._session.dynasty_options()
+
+    def open_dynasty_select(self) -> None:
+        self._show_screen(DynastySelectScreen())
+
+    def open_start_menu(self) -> None:
+        self._refresh_view()
+        self._show_screen(StartScreen())
+
+    def new_campaign(
+        self,
+        dynasty_id: str | None = None,
+        character_id: str | None = None,
+    ) -> None:
         seed = self._next_seed if self._next_seed is not None else self._generate_seed()
         self._next_seed = None
-        self._session.restart(campaign_seed=seed)
+        self._session.restart(
+            campaign_seed=seed,
+            dynasty_id=dynasty_id,
+            character_id=character_id,
+        )
         self._refresh_view()
         saved = self._autosave()
         self._show_screen(MapScreen())
@@ -181,6 +204,12 @@ class PygameApp:
     def close_desk(self) -> None:
         self._show_screen(MapScreen())
 
+    def open_family(self) -> None:
+        self._show_screen(FamilyScreen())
+
+    def close_family(self) -> None:
+        self._show_screen(MapScreen())
+
     def read_message(self, message_id: str) -> None:
         self._apply_result(
             self._session.execute(ReadMessage(message_id)),
@@ -191,6 +220,18 @@ class PygameApp:
         self._apply_result(
             self._session.execute(AnswerMessage(message_id, option_id)),
             success_key="ui.toast.message_answered",
+        )
+
+    def archive_message(self, message_id: str) -> None:
+        self._apply_result(
+            self._session.execute(ArchiveMessage(message_id)),
+            success_key="ui.toast.message_archived",
+        )
+
+    def write_will(self, heir_id: str) -> None:
+        self._apply_result(
+            self._session.execute(WriteWill(heir_id)),
+            success_key="ui.toast.will_written",
         )
 
     def write_letter(self, topic_id: str) -> None:

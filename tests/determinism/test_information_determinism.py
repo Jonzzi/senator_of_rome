@@ -19,7 +19,6 @@ from senator_of_rome.application.resolvers.information import (
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.infrastructure.persistence.json_save import JsonSaveRepository
 
-ACTOR = "player"
 QUICKSAVE = SaveSlot(SaveSlotKind.QUICKSAVE)
 
 
@@ -36,15 +35,16 @@ def _prepare_and_deliver_report(
     session: GameSession,
     registry: ContentRegistry,
 ) -> str:
+    actor = session.state.dynasty.active_character_id
     message = schedule_message(
         session.state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=actor,
         delay_ticks=0,
     )
     deliver_due(
         session.state,
-        actor_id=ACTOR,
+        actor_id=actor,
         tick=session.state.tick,
         rules=registry.information_rules,
     )

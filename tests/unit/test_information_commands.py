@@ -22,7 +22,9 @@ from senator_of_rome.core.ids import EntityKind
 from senator_of_rome.domain.information import MessageStatus
 from senator_of_rome.domain.time.turn import Phase
 
-ACTOR = "player"
+
+def _actor(session: GameSession) -> str:
+    return session.state.dynasty.active_character_id
 
 
 def _session(registry: ContentRegistry) -> GameSession:
@@ -30,15 +32,16 @@ def _session(registry: ContentRegistry) -> GameSession:
 
 
 def _deliver_report(session: GameSession, registry: ContentRegistry) -> str:
+    actor = _actor(session)
     message = schedule_message(
         session.state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=actor,
         delay_ticks=0,
     )
     deliver_due(
         session.state,
-        actor_id=ACTOR,
+        actor_id=actor,
         tick=session.state.tick,
         rules=registry.information_rules,
     )
@@ -77,7 +80,7 @@ def test_read_message_marks_it_read_and_reports_it_in_the_view(
     entry = session.journal[-1]
     assert entry.command_type == "read_message"
     assert entry.payload == {"message_id": message_id}
-    assert entry.actor_id == ACTOR
+    assert entry.actor_id == _actor(session)
 
 
 def test_reading_twice_is_a_no_op_and_unknown_messages_are_rejected(
@@ -107,7 +110,7 @@ def test_scheduled_messages_cannot_be_read_or_shown(registry: ContentRegistry) -
     message = schedule_message(
         session.state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=_actor(session),
         delay_ticks=1,
     )
 
@@ -174,7 +177,7 @@ def test_answer_message_rejects_scheduled_and_unknown_messages(
     scheduled = schedule_message(
         session.state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=_actor(session),
         delay_ticks=1,
     )
 
@@ -308,17 +311,18 @@ def test_immediate_effects_are_rejected_when_the_unread_queue_is_full(
     registry: ContentRegistry,
 ) -> None:
     session = _session(registry)
+    actor = _actor(session)
     base = registry.message_definition("test_harvest_rumor")
     for index in range(registry.information_rules.queue_limit):
         definition = replace(base, id=f"test_filler_{index}")
-        schedule_message(session.state, definition, recipient=ACTOR, delay_ticks=0)
+        schedule_message(session.state, definition, recipient=actor, delay_ticks=0)
     deliver_due(
         session.state,
-        actor_id=ACTOR,
+        actor_id=actor,
         tick=session.state.tick,
         rules=registry.information_rules,
     )
-    assert session.state.information.unread_count(ACTOR) == 5
+    assert session.state.information.unread_count(actor) == 5
     _goto_personal(session)
     before_hash = session.state_hash()
     before_claims = len(session.state.information.claims)

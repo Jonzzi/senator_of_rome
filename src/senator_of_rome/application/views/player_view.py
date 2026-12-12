@@ -47,6 +47,8 @@ class LetterView:
     unread: bool
     can_read: bool
     replies: tuple[ReplyOptionView, ...]
+    can_archive: bool = False
+    archived: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +77,54 @@ class LetterTopicView:
 
 
 @dataclass(frozen=True, slots=True)
+class FamilyMemberView:
+    """One relative as the player knows them: name, age and visible traits."""
+
+    id: str
+    name: str
+    age_label: str
+    sex: str
+    alive: bool
+    is_active: bool
+    traits: tuple[str, ...]
+    father_name: str | None
+    mother_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ArchiveEntryView:
+    """One family archive record with its surviving text."""
+
+    id: str
+    kind_name: str
+    title: str
+    note: str
+    date_label: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class WillView:
+    """The active character's will and whether it can be rewritten."""
+
+    heir_id: str
+    heir_name: str
+    written_label: str
+    cost_ap: int
+    ap_label: str
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class HeirOptionView:
+    """One living relative the player may name as heir."""
+
+    id: str
+    name: str
+    age_label: str
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerView:
     """Everything the player-facing UI may draw for one campaign frame."""
 
@@ -97,3 +147,14 @@ class PlayerView:
     actions: tuple[ActionView, ...] = ()
     letter_topics: tuple[LetterTopicView, ...] = ()
     unread_letters: int = 0
+    gens_name: str = ""
+    player_age: int = 0
+    player_age_label: str = ""
+    family: tuple[FamilyMemberView, ...] = ()
+    archive: tuple[ArchiveEntryView, ...] = ()
+    will: WillView | None = None
+    heir_options: tuple[HeirOptionView, ...] = ()
+    will_cost_ap: int = 0
+    will_ap_label: str = ""
+    can_write_will: bool = False
+    endgame_reason: str | None = None

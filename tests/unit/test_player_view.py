@@ -1,8 +1,31 @@
 from __future__ import annotations
 
+from senator_of_rome.application.commands import ArchiveMessage, WriteWill
 from senator_of_rome.application.game_session import GameSession
+from senator_of_rome.application.resolvers.information import (
+    deliver_due,
+    schedule_message,
+)
+from senator_of_rome.application.resolvers.succession import apply_death
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.domain.time.turn import Phase
+
+
+def _deliver_report(session: GameSession, registry: ContentRegistry) -> str:
+    actor = session.state.dynasty.active_character_id
+    message = schedule_message(
+        session.state,
+        registry.message_definition("test_harvest_report"),
+        recipient=actor,
+        delay_ticks=0,
+    )
+    deliver_due(
+        session.state,
+        actor_id=actor,
+        tick=session.state.tick,
+        rules=registry.information_rules,
+    )
+    return message.id
 
 
 def test_player_view_contains_only_localized_player_data(registry: ContentRegistry) -> None:
@@ -10,8 +33,10 @@ def test_player_view_contains_only_localized_player_data(registry: ContentRegist
     view = session.player_view()
 
     assert view.campaign_id.startswith("campaign_")
-    assert view.player_name == "Сенатор"
-    assert view.life_stage_name == "Сенатор"
+    assert view.player_name == registry.text("character.test_char_manius.name")
+    assert view.life_stage_name == registry.text("life_stage.full.name")
+    assert view.player_age == 40
+    assert view.gens_name == registry.text("gens.test_gens_valeria.name")
     assert view.date.year == 300
     assert view.date.era == "до н.э."
     assert view.date.month == "Январь"
@@ -69,3 +94,130 @@ def test_personal_phase_blocks_advance_but_not_end_turn(registry: ContentRegistr
 
     assert not view.can_advance_phase
     assert view.can_end_turn
+
+
+def test_dynasty_options_are_localized_for_the_selection_screen(
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+
+    options = session.dynasty_options()
+
+    assert [option.id for option in options] == [
+        "test_gens_valeria",
+        "test_gens_cornelia",
+    ]
+    valeria = options[0]
+    assert valeria.name == registry.text("gens.test_gens_valeria.name")
+    assert valeria.law_name == registry.text("law.agnatic_primogeniture.name")
+    assert valeria.default_character_id == "test_char_manius"
+    assert valeria.characters[0].id == "test_char_manius"
+    manius = valeria.characters[0]
+    assert manius.name == registry.text("character.test_char_manius.name")
+    assert manius.age_label == "40 лет"
+    assert manius.stage_name == registry.text("life_stage.full.name")
+    assert manius.sex == registry.text("sex.male")
+    assert manius.is_default
+    assert sum(character.is_default for character in valeria.characters) == 1
+    assert all(character.age_label for option in options for character in option.characters)
+
+
+def test_family_view_lists_localized_members_and_heirs(registry: ContentRegistry) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+
+    view = session.player_view()
+    members = {member.id: member for member in view.family}
+
+    assert set(members) == {
+        "test_char_valerius_pater",
+        "test_char_manius",
+        "test_char_servius",
+        "test_char_lucius",
+        "test_char_marcus",
+        "test_char_gaius",
+        "test_char_quintus",
+    }
+    manius = members["test_char_manius"]
+    assert manius.is_active
+    assert manius.name == registry.text("character.test_char_manius.name")
+    assert manius.age_label == "40 лет"
+    assert manius.sex == registry.text("sex.male")
+    assert manius.alive
+    assert manius.traits == (registry.text("trait.test_trait_cautious.name"),)
+    assert manius.father_name == registry.text("character.test_char_valerius_pater.name")
+    assert manius.mother_name is None
+    assert not members["test_char_gaius"].is_active
+
+    heir_ids = {option.id for option in view.heir_options}
+    assert "test_char_manius" not in heir_ids
+    assert heir_ids == {
+        "test_char_valerius_pater",
+        "test_char_servius",
+        "test_char_lucius",
+        "test_char_marcus",
+        "test_char_gaius",
+        "test_char_quintus",
+    }
+    assert view.will is None
+
+
+def test_family_view_reflects_a_will_and_an_archived_letter(
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+    assert session.execute(WriteWill("test_char_gaius")).accepted
+    message_id = _deliver_report(session, registry)
+    assert session.execute(ArchiveMessage(message_id)).accepted
+
+    view = session.player_view()
+
+    assert view.will is not None
+    assert view.will.heir_name == registry.text("character.test_char_gaius.name")
+    assert view.will.enabled
+    letter = next(
+        entry for entry in view.archive if entry.kind_name == registry.text("archive.letter.title")
+    )
+    assert registry.text("message.test_harvest_report.text") in letter.text
+    assert letter.date_label
+    assert any(entry.kind_name == registry.text("archive.will.title") for entry in view.archive)
+
+
+def test_family_view_marks_dead_relatives(registry: ContentRegistry) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+    apply_death(
+        session.state,
+        "test_char_servius",
+        tick=session.state.tick,
+        content=registry,
+        succession_rules=registry.dynasty_rules.succession,
+    )
+
+    view = session.player_view()
+    members = {member.id: member for member in view.family}
+
+    assert not members["test_char_servius"].alive
+    assert "test_char_servius" not in {option.id for option in view.heir_options}
+    assert "test_char_servius" in {member.id for member in view.family}
+
+
+def test_view_reports_the_reason_for_gens_extinction(registry: ContentRegistry) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+    state = session.state
+    active = state.dynasty.active_character_id
+    for character in list(state.dynasty.characters.values()):
+        if character.alive and character.id != active:
+            state.dynasty.mark_dead(character.id, state.tick)
+    apply_death(
+        state,
+        active,
+        tick=state.tick,
+        content=registry,
+        succession_rules=registry.dynasty_rules.succession,
+    )
+
+    view = session.player_view()
+
+    assert view.campaign_finished
+    assert view.endgame_reason == registry.text("ui.finished.reason_gens_extinct")
+    assert not view.can_advance_phase
+    assert not view.can_end_turn

@@ -7,7 +7,7 @@ import pygame
 from senator_of_rome.presentation.pygame_ui.hit_test import province_at
 from senator_of_rome.presentation.pygame_ui.map_renderer import MapRenderer
 from senator_of_rome.presentation.pygame_ui.screens.base import Screen, UiController
-from senator_of_rome.presentation.pygame_ui.text import draw_text_centered
+from senator_of_rome.presentation.pygame_ui.text import draw_text_centered, wrap_text
 from senator_of_rome.presentation.pygame_ui.theme import (
     BUTTON_HEIGHT,
     MARGIN,
@@ -27,13 +27,14 @@ _PAUSE_BUTTON_HEIGHT = 44
 _PAUSE_BUTTON_GAP = 12
 
 _FINISHED_WIDTH = 760
-_FINISHED_HEIGHT = 360
+_FINISHED_HEIGHT = 420
 _FINISHED_BUTTON_WIDTH = 360
 
 _ACTION_BUTTON_WIDTH = 240
 _END_TURN_BUTTON_WIDTH = 200
 _MENU_BUTTON_WIDTH = 120
 _LETTERS_BUTTON_WIDTH = 200
+_FAMILY_BUTTON_WIDTH = 160
 _ACTION_GAP = 12
 
 
@@ -47,6 +48,12 @@ class MapScreen(Screen):
         end_turn_x = menu_x - _ACTION_GAP - _END_TURN_BUTTON_WIDTH
         advance_x = end_turn_x - _ACTION_GAP - _ACTION_BUTTON_WIDTH
         letters_x = advance_x - _ACTION_GAP - _LETTERS_BUTTON_WIDTH
+        family_x = letters_x - _ACTION_GAP - _FAMILY_BUTTON_WIDTH
+        self._family_button = Button(
+            pygame.Rect(family_x, action_y, _FAMILY_BUTTON_WIDTH, BUTTON_HEIGHT),
+            "",
+            "family",
+        )
         self._letters_button = Button(
             pygame.Rect(letters_x, action_y, _LETTERS_BUTTON_WIDTH, BUTTON_HEIGHT),
             "",
@@ -94,7 +101,7 @@ class MapScreen(Screen):
         self._finished_button = Button(
             pygame.Rect(
                 (SCREEN_WIDTH - _FINISHED_BUTTON_WIDTH) // 2,
-                finished_y + 240,
+                finished_y + 320,
                 _FINISHED_BUTTON_WIDTH,
                 52,
             ),
@@ -139,6 +146,8 @@ class MapScreen(Screen):
             return
         if key == pygame.K_l:
             controller.open_desk()
+        elif key == pygame.K_f:
+            controller.open_family()
         elif key == pygame.K_SPACE and view.can_advance_phase:
             controller.advance_phase()
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and view.can_end_turn:
@@ -161,6 +170,8 @@ class MapScreen(Screen):
                 return
         if self._letters_button.hit(position):
             controller.open_desk()
+        elif self._family_button.hit(position):
+            controller.open_family()
 
     def _activate_action(self, action: str, controller: UiController) -> None:
         view = controller.view
@@ -195,8 +206,10 @@ class MapScreen(Screen):
     def _pointer_over_ui(self, position: tuple[int, int]) -> bool:
         if position[1] <= TOP_BAR_HEIGHT:
             return True
-        return any(button.rect.collidepoint(position) for button in self._buttons) or (
-            self._letters_button.rect.collidepoint(position)
+        return (
+            any(button.rect.collidepoint(position) for button in self._buttons)
+            or (self._letters_button.rect.collidepoint(position))
+            or self._family_button.rect.collidepoint(position)
         )
 
     def draw(
@@ -235,9 +248,11 @@ class MapScreen(Screen):
             if view.unread_letters
             else controller.text("ui.map.desk_empty")
         )
+        self._family_button.label = controller.text("ui.map.family")
         for button in self._buttons:
             button.draw(surface, fonts, theme, self._mouse_pos)
         self._letters_button.draw(surface, fonts, theme, self._mouse_pos)
+        self._family_button.draw(surface, fonts, theme, self._mouse_pos)
 
         if self._paused:
             self._draw_pause(surface, controller)
@@ -327,7 +342,7 @@ class MapScreen(Screen):
             [controller.text("ui.finished.title")],
             fonts.heading,
             theme.text,
-            (panel.centerx, panel.y + 92),
+            (panel.centerx, panel.y + 80),
         )
         date = controller.text("ui.finished.date_format").format(
             year=view.date.year,
@@ -338,7 +353,21 @@ class MapScreen(Screen):
             [date],
             fonts.body,
             theme.text_muted,
-            (panel.centerx, panel.y + 164),
+            (panel.centerx, panel.y + 150),
         )
+        if view.endgame_reason is not None:
+            reason_lines = wrap_text(
+                view.endgame_reason,
+                fonts.body,
+                panel.width - 80,
+            )
+            draw_text_centered(
+                surface,
+                reason_lines,
+                fonts.body,
+                theme.text,
+                (panel.centerx, panel.y + 220),
+                line_gap=6,
+            )
         self._finished_button.label = controller.text("ui.finished.to_menu")
         self._finished_button.draw(surface, fonts, theme, self._mouse_pos)

@@ -583,11 +583,16 @@ C:\Python311\python.exe -m venv .venv
 .\.venv\Scripts\python.exe -m senator_of_rome.simlab run --seed 42 --years 400 --policy idle
 ```
 
-`python -m senator_of_rome` запускает Pygame-оболочку: стартовое меню, карта,
-фазы, конец хода, пауза, quicksave/quickload. Окно — 1920×1080 без
+`python -m senator_of_rome` запускает Pygame-оболочку: стартовое меню, выбор
+рода и персонажа, карта, фазы, конец хода, пауза, quicksave/quickload, стол
+писем, семья/завещание/архив и экран финала. Окно — 1920×1080 без
 масштабирования; при меньшем дисплее показывается понятная ошибка. `check` и
 `simlab` остаются headless и не импортируют Pygame. Флаги композиционного
-корня: `--content`, `--save-dir`, `--seed` (seed первой новой кампании).
+корня: `--content`, `--save-dir`, `--seed` (seed первой новой кампании),
+`--dynasty` и `--character` (стартовый выбор). Клавиши кампании: `L` — стол
+писем, `A` — архив выбранного письма, `F` — семья и архив, `Esc` — назад,
+`F5`/`F9` — quicksave/quickload. Сейвы — схема 4, миграции v2 → v3 → v4;
+`content_version` остаётся `0.1.0`.
 
 ---
 

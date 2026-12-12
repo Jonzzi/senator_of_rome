@@ -14,6 +14,7 @@ from senator_of_rome.application.ports.content import (
     ClaimTemplate,
     CreateFactEffect,
     CreateObligationEffect,
+    DynastyDefinition,
     Effect,
     InformationRules,
     LetterTopicDefinition,
@@ -29,12 +30,15 @@ from senator_of_rome.content.loader import (
     load_actions,
     load_balance,
     load_calendar,
+    load_families,
+    load_laws,
     load_letters,
     load_localization,
     load_manifest,
     load_map,
     load_messages,
     load_scenario,
+    load_traits,
 )
 from senator_of_rome.content.schema import (
     ActionDocument,
@@ -42,7 +46,10 @@ from senator_of_rome.content.schema import (
     BalanceDocument,
     CalendarDocument,
     ClaimTemplateSpec,
+    DynastySpec,
     EffectSpec,
+    FamilyDocument,
+    LawDocument,
     LetterDocument,
     LetterTopicSpec,
     ManifestDocument,
@@ -50,10 +57,19 @@ from senator_of_rome.content.schema import (
     MessageDocument,
     MessageSpec,
     ScenarioDocument,
+    TraitDocument,
 )
-from senator_of_rome.core.ids import EntityRef, ScenarioId
+from senator_of_rome.core.ids import CharacterId, EntityRef, GensId, ScenarioId
 from senator_of_rome.core.time import CampaignCalendar
-from senator_of_rome.domain.dynasty.life_stage import LifeStage
+from senator_of_rome.domain.dynasty.birth import BirthDate
+from senator_of_rome.domain.dynasty.character import Character, Personality, Sex
+from senator_of_rome.domain.dynasty.gens import Gens
+from senator_of_rome.domain.dynasty.life_stage import LifeStage, LifeStagePolicy
+from senator_of_rome.domain.dynasty.rules import (
+    DynastyRules,
+    MortalityRules,
+    SuccessionRules,
+)
 from senator_of_rome.domain.information.claims import ClaimDisplay, ClaimTruth
 from senator_of_rome.domain.information.facts import Secrecy
 from senator_of_rome.domain.information.messages import (
@@ -146,6 +162,39 @@ def _letter_from_spec(spec: LetterTopicSpec) -> LetterTopicDefinition:
     )
 
 
+def _dynasty_from_spec(spec: DynastySpec) -> DynastyDefinition:
+    """Convert a validated dynasty spec into a domain definition."""
+    gens = Gens(id=GensId(spec.id), succession_law=spec.succession_law)
+    characters: list[Character] = []
+    for member in spec.members:
+        characters.append(
+            Character(
+                id=CharacterId(member.id),
+                gens_id=gens.id,
+                birth=BirthDate(
+                    year=member.birth_year,
+                    month=member.birth_month,
+                    half=member.birth_half,
+                ),
+                sex=Sex(member.sex),
+                father_id=None if member.father is None else CharacterId(member.father),
+                mother_id=None if member.mother is None else CharacterId(member.mother),
+                legitimate=member.legitimate,
+                traits=member.traits,
+                personality=Personality(
+                    ambition=member.personality.ambition,
+                    loyalty=member.personality.loyalty,
+                    bond=member.personality.bond,
+                ),
+            )
+        )
+    return DynastyDefinition(
+        gens=gens,
+        characters=tuple(characters),
+        start_character_id=spec.start_character,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ContentRegistry:
     """All static content needed for one session.
@@ -164,6 +213,9 @@ class ContentRegistry:
     messages: MessageDocument
     actions: ActionDocument
     letters: LetterDocument
+    families: FamilyDocument
+    traits: TraitDocument
+    laws: LawDocument
 
     @classmethod
     def from_root(
@@ -185,6 +237,9 @@ class ContentRegistry:
             messages=load_messages(root / "messages" / "core.yaml"),
             actions=load_actions(root / "actions" / "core.yaml"),
             letters=load_letters(root / "letters" / "core.yaml"),
+            families=load_families(root / "core" / "families.yaml"),
+            traits=load_traits(root / "core" / "traits.yaml"),
+            laws=load_laws(root / "core" / "laws.yaml"),
         )
 
     @property
@@ -239,6 +294,52 @@ class ContentRegistry:
             quantity_low_max=information.quantity_low_max,
             quantity_high_min=information.quantity_high_min,
         )
+
+    @property
+    def dynasty_rules(self) -> DynastyRules:
+        """Life-phase, mortality and succession coefficients."""
+        dynasty = self.balance.dynasty
+        return DynastyRules(
+            life_stage=LifeStagePolicy(
+                childhood_max_age=dynasty.life_stage.childhood_max_age,
+                cursus_max_age=dynasty.life_stage.cursus_max_age,
+            ),
+            mortality=MortalityRules(
+                child_max_age=dynasty.mortality.child_max_age,
+                child_annual_per_10000=dynasty.mortality.child_annual_per_10000,
+                adult_annual_per_10000=dynasty.mortality.adult_annual_per_10000,
+                senior_age=dynasty.mortality.senior_age,
+                senior_step_per_10000=dynasty.mortality.senior_step_per_10000,
+                max_age=dynasty.mortality.max_age,
+            ),
+            succession=SuccessionRules(
+                resentment_base=dynasty.succession.resentment_base,
+                ambition_weight_percent=dynasty.succession.ambition_weight_percent,
+                loyalty_weight_percent=dynasty.succession.loyalty_weight_percent,
+                bond_weight_percent=dynasty.succession.bond_weight_percent,
+                rivalry_threshold=dynasty.succession.rivalry_threshold,
+                will_cost_ap=dynasty.succession.will_cost_ap,
+            ),
+        )
+
+    def dynasty_definitions(self) -> tuple[DynastyDefinition, ...]:
+        """All playable dynasties in file order."""
+        return tuple(_dynasty_from_spec(spec) for spec in self.families.dynasties)
+
+    def dynasty_definition(self, dynasty_id: str) -> DynastyDefinition:
+        """Return one dynasty or raise ``KeyError``."""
+        for spec in self.families.dynasties:
+            if spec.id == dynasty_id:
+                return _dynasty_from_spec(spec)
+        raise KeyError(f"unknown dynasty: {dynasty_id!r}")
+
+    def trait_ids(self) -> tuple[str, ...]:
+        """All authored trait ids in file order."""
+        return tuple(spec.id for spec in self.traits.traits)
+
+    def law_ids(self) -> tuple[str, ...]:
+        """All authored law ids in file order."""
+        return tuple(spec.id for spec in self.laws.laws)
 
     def message_definitions(self) -> tuple[MessageDefinition, ...]:
         """All message definitions in file order."""

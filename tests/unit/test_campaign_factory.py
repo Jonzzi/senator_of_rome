@@ -11,11 +11,16 @@ from senator_of_rome.domain.time.turn import Phase
 def test_new_campaign_is_built_from_content(registry: ContentRegistry) -> None:
     state = create_campaign(registry, campaign_seed=7)
 
-    assert state.meta.campaign_id == derive_campaign_id(7, "start_300bc", "0.1.0")
+    assert state.meta.campaign_id == derive_campaign_id(
+        7,
+        "start_300bc",
+        "0.1.0",
+        variant="test_gens_valeria:test_char_manius",
+    )
     assert state.meta.campaign_seed == 7
     assert state.meta.scenario_id == "start_300bc"
     assert state.meta.content_version == "0.1.0"
-    assert state.meta.schema_version == 3
+    assert state.meta.schema_version == 4
     assert state.meta.created_tick == 0
 
     assert state.tick == 0
@@ -31,12 +36,15 @@ def test_new_campaign_is_built_from_content(registry: ContentRegistry) -> None:
     assert state.world.controllers["latium"] == "rome"
     assert state.world.contested == tuple(sorted(state.world.contested))
 
-    player = state.dynasty.player
-    assert player.actor_id == "player"
-    assert player.gens_id is None
-    assert player.character_id is None
+    active = state.dynasty.active_character
+    assert active.id == "test_char_manius"
+    assert active.gens_id == "test_gens_valeria"
+    assert active.age_at(-300) == 40
+    assert state.dynasty.active_gens.succession_law == "agnatic_primogeniture"
+    assert state.dynasty.wills == {}
+    assert state.dynasty.rivalries == {}
 
-    knowledge = state.information.for_actor(player.actor_id)
+    knowledge = state.information.for_actor(state.dynasty.active_character_id)
     assert len(knowledge.known_provinces) == 61
     assert knowledge.perceived_owners == state.world.controllers
     assert knowledge.contested == state.world.contested
@@ -63,3 +71,33 @@ def test_campaign_id_depends_on_seed_scenario_and_content() -> None:
 def test_campaign_seed_must_be_non_negative(registry: ContentRegistry) -> None:
     with pytest.raises(ValueError):
         create_campaign(registry, campaign_seed=-1)
+
+
+def test_campaign_can_start_with_a_chosen_dynasty_and_character(
+    registry: ContentRegistry,
+) -> None:
+    state = create_campaign(
+        registry,
+        campaign_seed=7,
+        dynasty_id="test_gens_cornelia",
+        character_id="test_char_gnaeus",
+    )
+
+    assert state.dynasty.active_character_id == "test_char_gnaeus"
+    assert state.dynasty.active_gens.id == "test_gens_cornelia"
+    assert state.meta.campaign_id == derive_campaign_id(
+        7,
+        "start_300bc",
+        "0.1.0",
+        variant="test_gens_cornelia:test_char_gnaeus",
+    )
+    assert state.information.for_actor("test_char_gnaeus").known_provinces
+    assert state.turn.ap_total == 3
+
+    with pytest.raises(ValueError):
+        create_campaign(
+            registry,
+            campaign_seed=7,
+            dynasty_id="test_gens_cornelia",
+            character_id="test_char_manius",
+        )

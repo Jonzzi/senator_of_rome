@@ -50,8 +50,112 @@ def _migrate_2_to_3(state: dict[str, object]) -> dict[str, object]:
     return state
 
 
+_MIGRATED_CHARACTER_ID = "migrated_player"
+_MIGRATED_GENS_ID = "migrated_gens"
+_MIGRATED_SUCCESSION_LAW = "agnatic_primogeniture"
+# TODO(migration): the legacy technical player had no age or birth date. The
+# placeholder makes the migrated character an adult at the 300 BC campaign
+# start; a future migration with real content should replace it.
+_MIGRATED_BIRTH_YEAR = -340
+
+
+def _rename_actor(value: object, old_actor: str, new_actor: str) -> None:
+    """Rewrite actor references in one information sub-tree in place."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if (
+                (key == "actor_id" and item == old_actor)
+                or (key == "recipient" and item == old_actor)
+                or (key == "entity_id" and item == old_actor and value.get("kind") == "character")
+            ):
+                value[key] = new_actor
+            elif key == "known_by" and isinstance(item, list):
+                value[key] = [new_actor if entry == old_actor else entry for entry in item]
+            elif key == "sender" and isinstance(item, dict):
+                _rename_actor(item, old_actor, new_actor)
+            else:
+                _rename_actor(item, old_actor, new_actor)
+    elif isinstance(value, list):
+        for item in value:
+            _rename_actor(item, old_actor, new_actor)
+
+
+def _migrate_3_to_4(state: dict[str, object]) -> dict[str, object]:
+    """Replace the technical player actor with a real gens and character.
+
+    The information pipeline keeps every existing fact, claim and message, but
+    references to the old ``player`` actor are rewritten to the migrated
+    character. Archives are introduced empty: no old record was archived.
+    """
+    meta = _require_mapping(state.get("meta"), "state.meta")
+    meta["schema_version"] = 4
+    state["meta"] = meta
+
+    dynasty = _require_mapping(state.get("dynasty"), "state.dynasty")
+    player = _require_mapping(dynasty.get("player"), "state.dynasty.player")
+    old_actor = player.get("actor_id", "player")
+    if not isinstance(old_actor, str):
+        raise MigrationError("state.dynasty.player.actor_id: expected string")
+    new_actor = _MIGRATED_CHARACTER_ID
+    state["dynasty"] = {
+        "active_character_id": new_actor,
+        "gens": {
+            _MIGRATED_GENS_ID: {
+                "id": _MIGRATED_GENS_ID,
+                "succession_law": _MIGRATED_SUCCESSION_LAW,
+            }
+        },
+        "characters": {
+            new_actor: {
+                "id": new_actor,
+                "gens_id": _MIGRATED_GENS_ID,
+                "birth": {"year": _MIGRATED_BIRTH_YEAR, "month": 1, "half": 0},
+                "sex": "male",
+                "father_id": None,
+                "mother_id": None,
+                "legitimate": True,
+                "traits": [],
+                "personality": {"ambition": 50, "loyalty": 50, "bond": 50},
+                "alive": True,
+                "death_tick": None,
+            }
+        },
+        "wills": {},
+        "rivalries": {},
+    }
+
+    information = _require_mapping(state.get("information"), "state.information")
+    knowledge = _require_mapping(information.get("knowledge"), "state.information.knowledge")
+    renamed_knowledge: dict[str, object] = {}
+    for actor_id, entry in knowledge.items():
+        key = new_actor if actor_id == old_actor else actor_id
+        _rename_actor(entry, old_actor, new_actor)
+        renamed_knowledge[key] = entry
+    information["knowledge"] = renamed_knowledge
+    for field in ("beliefs", "messages", "claims", "facts", "secrets", "investigations"):
+        _rename_actor(information.get(field), old_actor, new_actor)
+    information.setdefault("archives", {})
+    state["information"] = information
+
+    chronicle = _require_mapping(state.get("chronicle"), "state.chronicle")
+    entries = chronicle.get("entries", [])
+    if isinstance(entries, list):
+        for entry in entries:
+            if isinstance(entry, dict):
+                entry.setdefault("data", {})
+    state["chronicle"] = chronicle
+
+    endgame = _require_mapping(state.get("endgame"), "state.endgame")
+    endgame.setdefault("reason", None)
+    if endgame.get("status") == "finished" and endgame.get("reason") is None:
+        endgame["reason"] = "campaign_end"
+    state["endgame"] = endgame
+    return state
+
+
 _MIGRATIONS: dict[int, Callable[[dict[str, object]], dict[str, object]]] = {
     2: _migrate_2_to_3,
+    3: _migrate_3_to_4,
 }
 
 

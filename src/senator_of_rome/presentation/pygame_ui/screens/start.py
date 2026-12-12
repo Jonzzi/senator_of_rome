@@ -79,7 +79,7 @@ class StartScreen(Screen):
 
     def _activate(self, action: str, controller: UiController) -> None:
         if action == "new":
-            controller.new_campaign()
+            controller.open_dynasty_select()
         elif action == "continue" and controller.can_continue:
             controller.continue_campaign()
         elif action == "quit":

@@ -37,6 +37,17 @@ _UNSUPPORTED_RECIPIENT = ErrorInfo(
 )
 
 
+def resolve_recipient(state: CampaignState, recipient: str) -> str:
+    """Resolve the content placeholder ``player`` to the active character.
+
+    Content is authored before a campaign exists and cannot know the starting
+    character's id, so ``player`` means "the person the player currently is".
+    """
+    if recipient == "player":
+        return state.dynasty.active_character_id
+    return recipient
+
+
 class EffectError(Exception):
     """Raised when effects cannot be applied; carries a UI-safe reason."""
 
@@ -65,7 +76,7 @@ def precheck_effects(
             raise EffectError(_QUEUE_FULL)
     for effect in effects:
         if isinstance(effect, QueueMessageEffect):
-            if effect.recipient != actor_id:
+            if resolve_recipient(state, effect.recipient) != actor_id:
                 raise EffectError(_UNSUPPORTED_RECIPIENT)
             try:
                 content.message_definition(effect.message_id)
@@ -124,7 +135,7 @@ def apply_effects(
             schedule_message(
                 state,
                 definition,
-                recipient=effect.recipient,
+                recipient=resolve_recipient(state, effect.recipient),
                 delay_ticks=effect.delay_ticks,
             )
         elif isinstance(effect, AdjustApEffect):

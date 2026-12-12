@@ -16,7 +16,6 @@ from senator_of_rome.presentation.pygame_ui.fonts import load_fonts
 from senator_of_rome.presentation.pygame_ui.theme import SCREEN_HEIGHT, SCREEN_WIDTH
 
 NOW_MS = 1000
-ACTOR = "player"
 
 
 def _repository(tmp_path: Path, registry: ContentRegistry) -> JsonSaveRepository:
@@ -57,15 +56,16 @@ def _click_event(position: tuple[int, int]) -> pygame.event.Event:
 
 
 def _deliver_report(session: GameSession, registry: ContentRegistry) -> str:
+    actor = session.state.dynasty.active_character_id
     message = schedule_message(
         session.state,
         registry.message_definition("test_harvest_report"),
-        recipient=ACTOR,
+        recipient=actor,
         delay_ticks=0,
     )
     deliver_due(
         session.state,
-        actor_id=ACTOR,
+        actor_id=actor,
         tick=session.state.tick,
         rules=registry.information_rules,
     )
@@ -239,6 +239,7 @@ def test_finished_campaign_draws_the_final_overlay(
     app.end_turn()
 
     assert app.view.campaign_finished
+    assert app.view.endgame_reason == registry.text("ui.finished.reason_campaign_end")
     surface = _surface()
     app.render(surface)
     assert surface.get_at((SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))[:3] != (22, 35, 47)
@@ -316,3 +317,110 @@ def test_desk_reports_a_rejected_command_without_crashing(
     app.render(_surface())
 
     assert not app.view.campaign_finished
+
+
+def test_start_screen_new_campaign_opens_the_dynasty_selector(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    before = app.view.campaign_id
+
+    app.handle_event(_click_event((960, 552)))
+    app.render(_surface())
+
+    assert app.view.campaign_id == before
+
+    app.handle_event(_click_event((1560, 928)))
+
+    assert app.view.campaign_id != before
+    assert app.view.player_name == registry.text("character.test_char_manius.name")
+    app.render(_surface())
+
+
+def test_dynasty_selector_can_start_another_gens(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    app.open_dynasty_select()
+    app.render(_surface())
+
+    app.handle_event(_click_event((370, 402)))
+    app.render(_surface())
+    app.handle_event(_click_event((1560, 928)))
+
+    assert app.view.player_name == registry.text("character.test_char_aulus.name")
+    assert app.view.gens_name == registry.text("gens.test_gens_cornelia.name")
+    assert app.view.player_age == 45
+
+
+def test_family_screen_shows_the_will_and_archive(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    app.new_campaign()
+    app.write_will("test_char_gaius")
+    message_id = _deliver_report(session, registry)
+    app.read_message(message_id)
+    app.archive_message(message_id)
+
+    app.open_family()
+    app.render(_surface())
+
+    assert app.view.will is not None
+    assert app.view.will.heir_id == "test_char_gaius"
+    assert any(
+        entry.kind_name == registry.text("archive.letter.title") for entry in app.view.archive
+    )
+
+    app.handle_event(_key_event(pygame.K_ESCAPE))
+    app.handle_event(_key_event(pygame.K_SPACE))
+    assert app.view.phase_name == registry.text("phase.economy.name")
+
+
+def test_desk_archive_button_moves_the_selected_letter_to_the_archive(
+    tmp_path: Path,
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        registry,
+        campaign_seed=3,
+        saves=_repository(tmp_path, registry),
+    )
+    app = _app(session, registry)
+    app.new_campaign()
+    app.write_letter("test_ask_harvest")
+    app.end_turn()
+    assert app.view.unread_letters == 1
+    message_id = app.view.letters[0].id
+    app.open_desk()
+    app.render(_surface())
+
+    app.handle_event(_click_event((100, 160)))
+    app.render(_surface())
+    app.handle_event(_click_event((1616, 1036)))
+
+    letter = next(letter for letter in app.view.letters if letter.id == message_id)
+    assert letter.archived
+    assert not letter.can_archive
+    assert any(
+        entry.kind_name == registry.text("archive.letter.title") for entry in app.view.archive
+    )
+    app.render(_surface())

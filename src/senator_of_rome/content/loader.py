@@ -12,11 +12,14 @@ from senator_of_rome.content.schema import (
     ActionDocument,
     BalanceDocument,
     CalendarDocument,
+    FamilyDocument,
+    LawDocument,
     LetterDocument,
     ManifestDocument,
     MapDocument,
     MessageDocument,
     ScenarioDocument,
+    TraitDocument,
 )
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -82,6 +85,21 @@ def load_actions(path: Path) -> ActionDocument:
 def load_letters(path: Path) -> LetterDocument:
     """Load and schema-validate a letter topic definitions file."""
     return _validate_path(path, LetterDocument, _read_yaml(path))
+
+
+def load_families(path: Path) -> FamilyDocument:
+    """Load and schema-validate ``families.yaml``."""
+    return _validate_path(path, FamilyDocument, _read_yaml(path))
+
+
+def load_traits(path: Path) -> TraitDocument:
+    """Load and schema-validate ``traits.yaml``."""
+    return _validate_path(path, TraitDocument, _read_yaml(path))
+
+
+def load_laws(path: Path) -> LawDocument:
+    """Load and schema-validate ``laws.yaml``."""
+    return _validate_path(path, LawDocument, _read_yaml(path))
 
 
 def _flatten_localization(

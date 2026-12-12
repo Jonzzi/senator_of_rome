@@ -1,6 +1,11 @@
+from __future__ import annotations
+
+import argparse
+
 import pytest
 
 from senator_of_rome import __version__
+from senator_of_rome import app as app_module
 from senator_of_rome.app import main as app_main
 
 
@@ -17,3 +22,31 @@ def test_negative_seed_is_rejected() -> None:
         app_main(["--seed", "-1"])
 
     assert exc_info.value.code == 2
+
+
+def test_dynasty_flags_are_forwarded_to_the_ui(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_run_ui(args: argparse.Namespace) -> int:
+        captured["dynasty"] = args.dynasty
+        captured["character"] = args.character
+        return 0
+
+    monkeypatch.setattr(app_module, "_run_ui", fake_run_ui)
+
+    code = app_main(
+        [
+            "--dynasty",
+            "test_gens_cornelia",
+            "--character",
+            "test_char_aulus",
+        ]
+    )
+
+    assert code == 0
+    assert captured == {
+        "dynasty": "test_gens_cornelia",
+        "character": "test_char_aulus",
+    }

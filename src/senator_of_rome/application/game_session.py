@@ -8,6 +8,7 @@ from senator_of_rome.application.campaign_factory import create_campaign
 from senator_of_rome.application.commands import (
     AdvancePhaseHandler,
     AnswerMessageHandler,
+    ArchiveMessageHandler,
     Command,
     CommandBus,
     CommandResult,
@@ -15,6 +16,7 @@ from senator_of_rome.application.commands import (
     PerformActionHandler,
     ReadMessageHandler,
     WriteLetterHandler,
+    WriteWillHandler,
 )
 from senator_of_rome.application.journal import JournalEntry
 from senator_of_rome.application.ports.content import ContentPort
@@ -28,7 +30,11 @@ from senator_of_rome.application.ports.saves import (
 )
 from senator_of_rome.application.simulation import CampaignSimulation
 from senator_of_rome.application.turn_engine import TurnEngine
-from senator_of_rome.application.view_assembler import assemble_player_view
+from senator_of_rome.application.view_assembler import (
+    assemble_dynasty_options,
+    assemble_player_view,
+)
+from senator_of_rome.application.views.dynasty_view import DynastyChoiceView
 from senator_of_rome.application.views.player_view import PlayerView
 from senator_of_rome.core.results import ErrorInfo
 from senator_of_rome.core.rng import RngService
@@ -62,12 +68,19 @@ class GameSession:
         content: ContentPort,
         *,
         campaign_seed: int,
+        dynasty_id: str | None = None,
+        character_id: str | None = None,
         saves: SaveRepository | None = None,
     ) -> GameSession:
         """Start a new campaign from a seed."""
         return cls(
             content=content,
-            state=create_campaign(content, campaign_seed=campaign_seed),
+            state=create_campaign(
+                content,
+                campaign_seed=campaign_seed,
+                dynasty_id=dynasty_id,
+                character_id=character_id,
+            ),
             saves=saves,
         )
 
@@ -100,6 +113,10 @@ class GameSession:
     def player_view(self) -> PlayerView:
         """Build the presentation-safe view of the current state."""
         return assemble_player_view(self.state, self.content)
+
+    def dynasty_options(self) -> tuple[DynastyChoiceView, ...]:
+        """Build the localized dynasty choices for a new campaign."""
+        return assemble_dynasty_options(self.content)
 
     def state_hash(self) -> str:
         """Return the canonical hash of the saved state."""
@@ -151,9 +168,23 @@ class GameSession:
         """Return whether a save exists that the player can continue from."""
         return self.saves is not None and self.saves.has_any_save()
 
-    def restart(self, *, campaign_seed: int) -> None:
+    def restart(
+        self,
+        *,
+        campaign_seed: int,
+        dynasty_id: str | None = None,
+        character_id: str | None = None,
+    ) -> None:
         """Start a fresh campaign in this session, keeping the save repository."""
-        self._install_runtime(create_campaign(self.content, campaign_seed=campaign_seed), ())
+        self._install_runtime(
+            create_campaign(
+                self.content,
+                campaign_seed=campaign_seed,
+                dynasty_id=dynasty_id,
+                character_id=character_id,
+            ),
+            (),
+        )
 
     def _bundle(self) -> SaveBundle:
         return SaveBundle(state=self.state, journal=self._bus.journal)
@@ -171,11 +202,19 @@ class GameSession:
         self._rng = RngService(state.meta.campaign_seed)
         self._rng.restore(state.rng_streams)
         information_rules = self.content.information_rules
+        dynasty_rules = self.content.dynasty_rules
+        calendar = self.content.calendar_info.calendar
         engine = TurnEngine(
             self.content.turn_rules,
-            self.content.calendar_info.calendar,
-            CampaignSimulation(information_rules),
+            calendar,
+            CampaignSimulation(
+                information_rules,
+                content=self.content,
+                dynasty_rules=dynasty_rules,
+                calendar=calendar,
+            ),
             information_rules,
+            life_stage_policy=dynasty_rules.life_stage,
         )
         self._bus = CommandBus(
             self.content,
@@ -187,6 +226,8 @@ class GameSession:
                 AnswerMessageHandler(self.content, information_rules),
                 WriteLetterHandler(self.content, information_rules),
                 PerformActionHandler(self.content, information_rules),
+                WriteWillHandler(dynasty_rules.succession),
+                ArchiveMessageHandler(),
             ),
             self._journal,
         )

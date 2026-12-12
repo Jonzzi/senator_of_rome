@@ -28,6 +28,7 @@ _HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
 _SEMVER = r"^[0-9]+\.[0-9]+\.[0-9]+$"
 Coordinate = Annotated[int, Field(ge=-100_000, le=100_000)]
 LifeStageName = Literal["childhood", "cursus", "full"]
+SexName = Literal["male", "female"]
 ScalarValue = StrictStr | StrictInt | StrictBool
 SecrecyName = Literal["public", "restricted", "secret"]
 ClaimTruthName = Literal["true", "false", "partial", "unknown"]
@@ -376,12 +377,64 @@ class InformationBalanceSpec(_StrictModel):
         return self
 
 
+class LifeStageBalanceSpec(_StrictModel):
+    """Age thresholds that select a life phase."""
+
+    childhood_max_age: Annotated[int, Field(ge=0)]
+    cursus_max_age: Annotated[int, Field(gt=0)]
+
+    @model_validator(mode="after")
+    def _validate_thresholds(self) -> LifeStageBalanceSpec:
+        if self.cursus_max_age <= self.childhood_max_age:
+            raise ValueError("life_stage.cursus_max_age must exceed childhood_max_age")
+        return self
+
+
+class MortalityBalanceSpec(_StrictModel):
+    """Annual mortality rates in parts per ten thousand."""
+
+    child_max_age: Annotated[int, Field(ge=0)]
+    child_annual_per_10000: Annotated[int, Field(ge=0, le=10_000)]
+    adult_annual_per_10000: Annotated[int, Field(ge=0, le=10_000)]
+    senior_age: Annotated[int, Field(ge=1)]
+    senior_step_per_10000: Annotated[int, Field(ge=0, le=10_000)]
+    max_age: Annotated[int, Field(gt=1)]
+
+    @model_validator(mode="after")
+    def _validate_ages(self) -> MortalityBalanceSpec:
+        if self.max_age <= self.senior_age:
+            raise ValueError("mortality.max_age must exceed senior_age")
+        if self.senior_age <= self.child_max_age:
+            raise ValueError("mortality.senior_age must exceed child_max_age")
+        return self
+
+
+class SuccessionBalanceSpec(_StrictModel):
+    """Resentment weights and the will cost."""
+
+    resentment_base: Annotated[int, Field(ge=0)]
+    ambition_weight_percent: Annotated[int, Field(ge=0)]
+    loyalty_weight_percent: Annotated[int, Field(ge=0)]
+    bond_weight_percent: Annotated[int, Field(ge=0)]
+    rivalry_threshold: Annotated[int, Field(ge=0, le=100)]
+    will_cost_ap: Annotated[int, Field(ge=0)]
+
+
+class DynastyBalanceSpec(_StrictModel):
+    """Life-stage, mortality and succession coefficients."""
+
+    life_stage: LifeStageBalanceSpec
+    mortality: MortalityBalanceSpec
+    succession: SuccessionBalanceSpec
+
+
 class BalanceDocument(_StrictModel):
     """All balance coefficients that are safe to expose as content."""
 
     format: Literal[1]
     turn: TurnBalanceSpec
     information: InformationBalanceSpec
+    dynasty: DynastyBalanceSpec
 
 
 class EntityRefSpec(_StrictModel):
@@ -597,4 +650,141 @@ class LetterDocument(_StrictModel):
         ids = [topic.id for topic in self.topics]
         if len(set(ids)) != len(ids):
             raise ValueError("letter topic ids must be unique")
+        return self
+
+
+class PersonalitySpec(_StrictModel):
+    """Hidden drives of a character, on a 0..100 scale."""
+
+    ambition: Annotated[int, Field(ge=0, le=100)] = 50
+    loyalty: Annotated[int, Field(ge=0, le=100)] = 50
+    bond: Annotated[int, Field(ge=0, le=100)] = 50
+
+
+class CharacterSpec(_StrictModel):
+    """One starting member of a gens."""
+
+    id: str
+    birth_year: int
+    birth_month: Annotated[int, Field(ge=1, le=12)] = 1
+    birth_half: Annotated[int, Field(ge=0, le=1)] = 0
+    sex: SexName = "male"
+    father: str | None = None
+    mother: str | None = None
+    legitimate: bool = True
+    traits: tuple[str, ...] = ()
+    personality: PersonalitySpec = Field(default_factory=PersonalitySpec)
+
+    @field_validator("id", "father", "mother")
+    @classmethod
+    def _validate_ids(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_identifier(value)
+
+    @field_validator("traits")
+    @classmethod
+    def _validate_traits(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for item in value:
+            _validate_identifier(item)
+        return value
+
+    @field_validator("birth_year")
+    @classmethod
+    def _validate_birth_year(cls, value: int) -> int:
+        if value == 0:
+            raise ValueError("birth_year zero does not exist")
+        return value
+
+
+class DynastySpec(_StrictModel):
+    """A playable gens and its authored family tree."""
+
+    id: str
+    succession_law: str
+    start_character: str | None = None
+    members: Annotated[tuple[CharacterSpec, ...], Field(min_length=1)]
+
+    @field_validator("id", "succession_law", "start_character")
+    @classmethod
+    def _validate_ids(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_identifier(value)
+
+    @model_validator(mode="after")
+    def _validate_members(self) -> DynastySpec:
+        ids = [member.id for member in self.members]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"dynasty {self.id!r} has duplicate character ids")
+        if self.start_character is not None and self.start_character not in set(ids):
+            raise ValueError(
+                f"dynasty {self.id!r} start_character {self.start_character!r} is not a member"
+            )
+        return self
+
+
+class FamilyDocument(_StrictModel):
+    """A file of playable dynasties."""
+
+    format: Literal[1]
+    dynasties: Annotated[tuple[DynastySpec, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _validate_ids(self) -> FamilyDocument:
+        ids = [dynasty.id for dynasty in self.dynasties]
+        if len(set(ids)) != len(ids):
+            raise ValueError("dynasty ids must be unique")
+        return self
+
+
+class TraitSpec(_StrictModel):
+    """One authored character trait."""
+
+    id: str
+    kind: Literal["positive", "negative", "neutral"] = "neutral"
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class TraitDocument(_StrictModel):
+    """A file of character traits."""
+
+    format: Literal[1]
+    traits: Annotated[tuple[TraitSpec, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _validate_ids(self) -> TraitDocument:
+        ids = [trait.id for trait in self.traits]
+        if len(set(ids)) != len(ids):
+            raise ValueError("trait ids must be unique")
+        return self
+
+
+class LawSpec(_StrictModel):
+    """One authored rule law."""
+
+    id: str
+    kind: Literal["succession"]
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
+class LawDocument(_StrictModel):
+    """A file of laws."""
+
+    format: Literal[1]
+    laws: Annotated[tuple[LawSpec, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _validate_ids(self) -> LawDocument:
+        ids = [law.id for law in self.laws]
+        if len(set(ids)) != len(ids):
+            raise ValueError("law ids must be unique")
         return self

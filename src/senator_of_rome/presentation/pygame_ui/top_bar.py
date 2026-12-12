@@ -30,9 +30,24 @@ def draw_top_bar(surface: pygame.Surface, controller: UiController) -> None:
         1,
     )
 
-    name = fonts.heading.render(view.player_name, True, theme.text)
+    name = fonts.heading.render(
+        controller.text("ui.topbar.identity").format(
+            name=view.player_name,
+            gens=view.gens_name,
+        ),
+        True,
+        theme.text,
+    )
     surface.blit(name, (MARGIN, 4))
-    stage = fonts.small.render(view.life_stage_name, True, theme.text_muted)
+    stage_label = (
+        controller.text("ui.topbar.stage_age").format(
+            stage=view.life_stage_name,
+            age=view.player_age_label,
+        )
+        if view.player_age_label
+        else view.life_stage_name
+    )
+    stage = fonts.small.render(stage_label, True, theme.text_muted)
     surface.blit(stage, (MARGIN, 40))
 
     draw_text_centered(

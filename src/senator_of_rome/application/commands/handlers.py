@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from senator_of_rome.application.commands.base import Command
+from senator_of_rome.application.commands.dynasty import ArchiveMessage, WriteWill
 from senator_of_rome.application.commands.information import (
     AnswerMessage,
     PerformAction,
@@ -25,10 +26,13 @@ from senator_of_rome.application.resolvers.effects import (
     precheck_effects,
 )
 from senator_of_rome.application.turn_engine import TurnEngine
-from senator_of_rome.core.ids import EntityKind, EntityRef
+from senator_of_rome.core.ids import EntityKind, EntityRef, GensId
 from senator_of_rome.core.results import ErrorInfo
 from senator_of_rome.core.rng import RngService
 from senator_of_rome.domain.campaign.state import CampaignState
+from senator_of_rome.domain.dynasty.rules import SuccessionRules
+from senator_of_rome.domain.dynasty.will import Will
+from senator_of_rome.domain.information.archive import ArchiveEntry, ArchiveKind
 from senator_of_rome.domain.information.messages import MessageStatus
 from senator_of_rome.domain.time.turn import Phase
 
@@ -75,6 +79,22 @@ _UNKNOWN_TOPIC = ErrorInfo(
 _REPLY_MESSAGE_MISSING = ErrorInfo(
     code="reply_message_missing",
     localization_key="command.error.reply_message_missing",
+)
+_UNKNOWN_CHARACTER = ErrorInfo(
+    code="unknown_character",
+    localization_key="command.error.unknown_character",
+)
+_CANNOT_INHERIT = ErrorInfo(
+    code="cannot_inherit",
+    localization_key="command.error.cannot_inherit",
+)
+_WILL_TOO_EXPENSIVE = ErrorInfo(
+    code="will_too_expensive",
+    localization_key="command.error.will_too_expensive",
+)
+_MESSAGE_NOT_ARCHIVABLE = ErrorInfo(
+    code="message_not_archivable",
+    localization_key="command.error.message_not_archivable",
 )
 
 
@@ -187,7 +207,7 @@ class AnswerMessageHandler:
             return CommandOutcome.reject(_UNKNOWN_REPLY)
         if reply.cost_ap > state.turn.ap_remaining:
             return CommandOutcome.reject(_NOT_ENOUGH_AP)
-        actor_id = state.dynasty.player.actor_id
+        actor_id = state.dynasty.active_character_id
         try:
             precheck_effects(state, reply.effects, self._content, self._rules, actor_id=actor_id)
         except EffectError as exc:
@@ -220,7 +240,7 @@ class WriteLetterHandler:
             return CommandOutcome.reject(_UNKNOWN_TOPIC)
         if topic.cost_ap > state.turn.ap_remaining:
             return CommandOutcome.reject(_NOT_ENOUGH_AP)
-        actor_id = state.dynasty.player.actor_id
+        actor_id = state.dynasty.active_character_id
         effects = (
             CreateFactEffect(
                 kind="letter_sent",
@@ -239,6 +259,94 @@ class WriteLetterHandler:
             return CommandOutcome.reject(exc.error)
         state.turn.spend_ap(topic.cost_ap)
         apply_effects(state, effects, self._content, self._rules, actor_id=actor_id)
+        return CommandOutcome.ok()
+
+
+class WriteWillHandler:
+    """Name a living relative as heir and record the will in the archive."""
+
+    command_type: type[Command] = WriteWill
+
+    __slots__ = ("_rules",)
+
+    def __init__(self, rules: SuccessionRules) -> None:
+        self._rules = rules
+
+    def handle(self, state: CampaignState, command: Command) -> CommandOutcome:
+        if not isinstance(command, WriteWill):
+            raise TypeError("WriteWillHandler received the wrong command type")
+        if state.endgame.is_finished:
+            return CommandOutcome.reject(_CAMPAIGN_FINISHED)
+        testator = state.dynasty.active_character
+        try:
+            heir = state.dynasty.character(command.heir_id)
+        except KeyError:
+            return CommandOutcome.reject(_UNKNOWN_CHARACTER)
+        if heir.id == testator.id or not heir.alive or heir.gens_id != testator.gens_id:
+            return CommandOutcome.reject(_CANNOT_INHERIT)
+        cost = self._rules.will_cost_ap
+        if cost > state.turn.ap_remaining:
+            return CommandOutcome.reject(_WILL_TOO_EXPENSIVE)
+        state.turn.spend_ap(cost)
+        state.dynasty.set_will(
+            Will(
+                id=f"will_{testator.id}",
+                testator_id=testator.id,
+                heir_id=heir.id,
+                written_tick=state.tick,
+            )
+        )
+        state.information.add_archive(
+            ArchiveEntry(
+                id=state.information.next_id("archive"),
+                gens_id=GensId(testator.gens_id),
+                kind=ArchiveKind.WILL,
+                created_tick=state.tick,
+                title_key="archive.will.title",
+                note_key="archive.will.note",
+            )
+        )
+        return CommandOutcome.ok()
+
+
+class ArchiveMessageHandler:
+    """Move one delivered letter into the gens archive without spending AP."""
+
+    command_type: type[Command] = ArchiveMessage
+
+    __slots__ = ()
+
+    def handle(self, state: CampaignState, command: Command) -> CommandOutcome:
+        if not isinstance(command, ArchiveMessage):
+            raise TypeError("ArchiveMessageHandler received the wrong command type")
+        if state.endgame.is_finished:
+            return CommandOutcome.reject(_CAMPAIGN_FINISHED)
+        try:
+            message = state.information.message(command.message_id)
+        except KeyError:
+            return CommandOutcome.reject(_UNKNOWN_MESSAGE)
+        actor = state.dynasty.active_character
+        if message.recipient != actor.id:
+            return CommandOutcome.reject(_MESSAGE_NOT_ARCHIVABLE)
+        if message.status not in (
+            MessageStatus.QUEUED,
+            MessageStatus.READ,
+            MessageStatus.ANSWERED,
+        ):
+            return CommandOutcome.reject(_MESSAGE_NOT_ARCHIVABLE)
+        if state.information.archive_for_message(message.id) is not None:
+            return CommandOutcome.ok()
+        state.information.add_archive(
+            ArchiveEntry(
+                id=state.information.next_id("archive"),
+                gens_id=GensId(actor.gens_id),
+                kind=ArchiveKind.LETTER,
+                created_tick=state.tick,
+                title_key="archive.letter.title",
+                note_key="archive.letter.note",
+                source_message_id=message.id,
+            )
+        )
         return CommandOutcome.ok()
 
 
@@ -266,7 +374,7 @@ class PerformActionHandler:
             return CommandOutcome.reject(_WRONG_PHASE)
         if definition.cost_ap > state.turn.ap_remaining:
             return CommandOutcome.reject(_NOT_ENOUGH_AP)
-        actor_id = state.dynasty.player.actor_id
+        actor_id = state.dynasty.active_character_id
         try:
             precheck_effects(
                 state,

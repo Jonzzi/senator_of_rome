@@ -21,6 +21,8 @@ from senator_of_rome.content.schema import (
     CalendarDocument,
     ClaimTemplateSpec,
     EffectSpec,
+    FamilyDocument,
+    LawDocument,
     LetterDocument,
     LetterTopicSpec,
     ManifestDocument,
@@ -30,6 +32,7 @@ from senator_of_rome.content.schema import (
     ProvinceSpec,
     QueueMessageEffectSpec,
     ScenarioDocument,
+    TraitDocument,
 )
 from senator_of_rome.core.geometry import (
     approximate_shared_boundary_length,
@@ -560,6 +563,134 @@ def validate_information(
     if errors:
         raise ContentError(
             "information validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def _validate_parent_cycle(
+    member_id: str,
+    parents: Mapping[str, tuple[str | None, str | None]],
+    *,
+    dynasty_id: str,
+    errors: list[str],
+) -> None:
+    seen: set[str] = set()
+    current: str | None = member_id
+    while current is not None:
+        if current in seen:
+            errors.append(f"dynasty {dynasty_id}: parent cycle involving {current!r}")
+            return
+        seen.add(current)
+        father, mother = parents.get(current, (None, None))
+        current = father if father is not None else mother
+
+
+def validate_dynasties(
+    families: FamilyDocument,
+    traits: TraitDocument,
+    laws: LawDocument,
+    *,
+    start_year: int,
+    localization: Mapping[str, str] | None = None,
+) -> None:
+    """Raise :class:`ContentError` if family content is unusable.
+
+    Only the succession law implemented by this increment is accepted. Every
+    authored tree must be connected, acyclic and consistent with the campaign
+    start year.
+    """
+    errors: list[str] = []
+    trait_ids = {trait.id for trait in traits.traits}
+    laws_by_id = {law.id: law for law in laws.laws}
+    all_character_ids: set[str] = set()
+
+    for dynasty in families.dynasties:
+        where = f"dynasty {dynasty.id}"
+        law = laws_by_id.get(dynasty.succession_law)
+        if law is None:
+            errors.append(f"{where}: unknown succession law {dynasty.succession_law!r}")
+        elif law.kind != "succession":
+            errors.append(f"{where}: law {law.id!r} is not a succession law")
+        elif law.id != "agnatic_primogeniture":
+            errors.append(
+                f"{where}: succession law {law.id!r} is not implemented by the dynasty domain"
+            )
+
+        member_ids = {member.id for member in dynasty.members}
+        for member_id in member_ids & all_character_ids:
+            errors.append(f"{where}: character id {member_id!r} is reused across dynasties")
+        all_character_ids.update(member_ids)
+
+        males = 0
+        for member in dynasty.members:
+            member_where = f"{where}, character {member.id}"
+            if member.birth_year >= start_year:
+                errors.append(
+                    f"{member_where}: birth year {member.birth_year} must precede the "
+                    f"campaign start {start_year}"
+                )
+            if member.sex == "male":
+                males += 1
+            for parent_name in ("father", "mother"):
+                parent_id = getattr(member, parent_name)
+                if parent_id is None:
+                    continue
+                if parent_id not in member_ids:
+                    errors.append(f"{member_where}: unknown {parent_name} {parent_id!r}")
+                elif parent_id == member.id:
+                    errors.append(f"{member_where}: cannot be their own parent")
+            for trait_id in member.traits:
+                if trait_id not in trait_ids:
+                    errors.append(f"{member_where}: unknown trait {trait_id!r}")
+            if localization is not None:
+                key = f"character.{member.id}.name"
+                if key not in localization:
+                    errors.append(f"missing localization key {key}")
+                for trait_id in member.traits:
+                    trait_key = f"trait.{trait_id}.name"
+                    if trait_key not in localization:
+                        errors.append(f"missing localization key {trait_key}")
+
+            if member.father is not None:
+                father = next(
+                    (item for item in dynasty.members if item.id == member.father),
+                    None,
+                )
+                if father is not None and father.sex != "male":
+                    errors.append(f"{member_where}: father must be male")
+            if member.mother is not None:
+                mother = next(
+                    (item for item in dynasty.members if item.id == member.mother),
+                    None,
+                )
+                if mother is not None and mother.sex != "female":
+                    errors.append(f"{member_where}: mother must be female")
+
+        if males == 0:
+            errors.append(f"{where}: dynasty has no male members under agnatic succession")
+
+        parents = {member.id: (member.father, member.mother) for member in dynasty.members}
+        for member in dynasty.members:
+            _validate_parent_cycle(member.id, parents, dynasty_id=dynasty.id, errors=errors)
+
+        if localization is not None:
+            key = f"gens.{dynasty.id}.name"
+            if key not in localization:
+                errors.append(f"missing localization key {key}")
+
+    if localization is not None:
+        for trait in traits.traits:
+            key = f"trait.{trait.id}.name"
+            if key not in localization:
+                errors.append(f"missing localization key {key}")
+        for law in laws.laws:
+            for suffix in ("name", "description"):
+                key = f"law.{law.id}.{suffix}"
+                if key not in localization:
+                    errors.append(f"missing localization key {key}")
+
+    if errors:
+        raise ContentError(
+            "dynasty validation failed:\n" + "\n".join(f"- {error}" for error in errors)
         )
 
 

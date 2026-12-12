@@ -55,6 +55,51 @@ def test_application_root_dispatches_headless_check(
     assert "save/load: ok" in capsys.readouterr().out
 
 
+def test_simlab_check_accepts_dynasty_and_character(
+    content_root: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = simlab_main(
+        [
+            "check",
+            "--content",
+            str(content_root),
+            "--seed",
+            "7",
+            "--dynasty",
+            "test_gens_cornelia",
+            "--character",
+            "test_char_aulus",
+            "--save-dir",
+            str(tmp_path),
+        ]
+    )
+
+    assert code == 0
+    output = capsys.readouterr().out
+    assert "player: test_gens_cornelia:test_char_aulus" in output
+    assert "save/load: ok" in output
+
+
+def test_simlab_reports_an_unknown_dynasty(
+    content_root: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = simlab_main(
+        [
+            "check",
+            "--content",
+            str(content_root),
+            "--dynasty",
+            "missing_gens",
+        ]
+    )
+
+    assert code == 2
+    assert "selection error" in capsys.readouterr().out
+
+
 def test_simlab_run_processes_a_requested_horizon(
     content_root: Path,
     tmp_path: Path,

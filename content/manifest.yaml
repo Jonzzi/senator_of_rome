@@ -2,11 +2,14 @@
 # pinned into every campaign save.
 format: 1
 content_version: 0.1.0
-schema_version: 3
+schema_version: 4
 files:
   - core/calendar.yaml
   - core/balance.yaml
   - core/map.yaml
+  - core/families.yaml
+  - core/traits.yaml
+  - core/laws.yaml
   - scenarios/start_300bc.yaml
   - messages/core.yaml
   - actions/core.yaml

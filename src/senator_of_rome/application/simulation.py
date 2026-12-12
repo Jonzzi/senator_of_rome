@@ -6,13 +6,16 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
-from senator_of_rome.application.ports.content import InformationRules
+from senator_of_rome.application.ports.content import ContentPort, InformationRules
 from senator_of_rome.application.resolvers.information import create_fact, deliver_due
+from senator_of_rome.application.resolvers.succession import apply_death
 from senator_of_rome.core.events import DomainEvent
 from senator_of_rome.core.ids import EntityKind, EntityRef
 from senator_of_rome.core.rng import RngService
-from senator_of_rome.core.time import Tick
+from senator_of_rome.core.time import CampaignCalendar, Tick
 from senator_of_rome.domain.campaign.state import CampaignState
+from senator_of_rome.domain.dynasty.mortality import roll_deaths
+from senator_of_rome.domain.dynasty.rules import DynastyRules
 from senator_of_rome.domain.obligations.events import ObligationExpired
 
 # Canonical end_turn order from docs/architecture.md section 7.2. Stages that
@@ -104,20 +107,32 @@ class CampaignSimulation:
     """The campaign's tick simulation.
 
     The scheduler stage expires obligations; the information stage turns those
-    domain events into facts and delivers due messages. Other domains register
-    their stages as they gain real mechanics.
+    domain events into facts and delivers due messages. When content and the
+    campaign calendar are supplied, the lifecycle stage also rolls mortality and
+    resolves succession.
     """
 
-    __slots__ = ("_information_rules", "_pipeline")
+    __slots__ = ("_calendar", "_content", "_dynasty_rules", "_information_rules", "_pipeline")
 
-    def __init__(self, information_rules: InformationRules | None = None) -> None:
+    def __init__(
+        self,
+        information_rules: InformationRules | None = None,
+        *,
+        content: ContentPort | None = None,
+        dynasty_rules: DynastyRules | None = None,
+        calendar: CampaignCalendar | None = None,
+    ) -> None:
         self._information_rules = information_rules
-        self._pipeline = TickPipeline(
-            (
-                ("scheduler", self._run_scheduler),
-                ("information", self._run_information),
-            )
-        )
+        self._content = content
+        self._dynasty_rules = dynasty_rules
+        self._calendar = calendar
+        stages: list[tuple[str, TickStage]] = [
+            ("scheduler", self._run_scheduler),
+            ("information", self._run_information),
+        ]
+        if content is not None and dynasty_rules is not None and calendar is not None:
+            stages.append(("lifecycle", self._run_lifecycle))
+        self._pipeline = TickPipeline(stages)
 
     @property
     def pipeline(self) -> TickPipeline:
@@ -155,7 +170,31 @@ class CampaignSimulation:
         if self._information_rules is not None:
             deliver_due(
                 context.state,
-                actor_id=context.state.dynasty.player.actor_id,
+                actor_id=context.state.dynasty.active_character_id,
                 tick=context.tick,
                 rules=self._information_rules,
             )
+
+    def _run_lifecycle(self, context: TickContext) -> None:
+        content = self._content
+        rules = self._dynasty_rules
+        calendar = self._calendar
+        if content is None or rules is None or calendar is None:  # pragma: no cover
+            return
+        deaths = roll_deaths(
+            context.state.dynasty,
+            tick=context.tick,
+            calendar=calendar,
+            rng=context.rng,
+            rules=rules.mortality,
+        )
+        for character_id in deaths:
+            outcome = apply_death(
+                context.state,
+                character_id,
+                tick=context.tick,
+                content=content,
+                succession_rules=rules.succession,
+            )
+            if outcome.gens_extinct:
+                break

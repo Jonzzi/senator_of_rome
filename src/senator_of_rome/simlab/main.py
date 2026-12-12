@@ -36,15 +36,51 @@ def _repository(save_dir: Path, registry: ContentRegistry) -> JsonSaveRepository
     )
 
 
+def _new_session(
+    registry: ContentRegistry,
+    seed: int,
+    *,
+    dynasty_id: str | None,
+    character_id: str | None,
+    saves: JsonSaveRepository | None = None,
+) -> GameSession | None:
+    """Create a session or report an invalid dynasty/character selection."""
+    try:
+        return GameSession.new(
+            registry,
+            campaign_seed=seed,
+            dynasty_id=dynasty_id,
+            character_id=character_id,
+            saves=saves,
+        )
+    except (KeyError, ValueError) as exc:
+        print(f"selection error: {exc}")
+        return None
+
+
 def _era(display_year: int, is_bc: bool) -> str:
     return f"{display_year} {'BC' if is_bc else 'AD'}"
 
 
-def _check(content_root: Path, save_dir: Path, seed: int) -> int:
+def _check(
+    content_root: Path,
+    save_dir: Path,
+    seed: int,
+    dynasty_id: str | None,
+    character_id: str | None,
+) -> int:
     registry = load_validated_registry(content_root)
     calendar = registry.calendar_info.calendar
     repository = _repository(save_dir, registry)
-    session = GameSession.new(registry, campaign_seed=seed, saves=repository)
+    session = _new_session(
+        registry,
+        seed,
+        dynasty_id=dynasty_id,
+        character_id=character_id,
+        saves=repository,
+    )
+    if session is None:
+        return 2
     before_hash = session.state_hash()
     autosave_slot = session.autosave()
     session.quicksave()
@@ -71,6 +107,7 @@ def _check(content_root: Path, save_dir: Path, seed: int) -> int:
     )
     print(f"scenario: {state.meta.scenario_id}, {len(state.world.controllers)} provinces")
     print(f"campaign: {state.meta.campaign_id}")
+    print(f"player: {state.dynasty.active_gens.id}:{state.dynasty.active_character_id}")
     print(
         f"state: tick={state.tick}, turn={state.turn.index}, phase={state.turn.phase.value}, "
         f"ap={state.turn.ap_remaining}/{state.turn.ap_total}"
@@ -96,6 +133,8 @@ def _run(
     seed: int,
     years: int,
     policy: str,
+    dynasty_id: str | None,
+    character_id: str | None,
 ) -> int:
     if policy != "idle":
         print(f"unsupported policy: {policy}")
@@ -106,7 +145,14 @@ def _run(
 
     registry = load_validated_registry(content_root)
     calendar = registry.calendar_info.calendar
-    session = GameSession.new(registry, campaign_seed=seed)
+    session = _new_session(
+        registry,
+        seed,
+        dynasty_id=dynasty_id,
+        character_id=character_id,
+    )
+    if session is None:
+        return 2
     start_tick = session.state.tick
     target_tick = min(calendar.total_ticks, start_tick + years * TICKS_PER_YEAR)
 
@@ -124,6 +170,7 @@ def _run(
     date = calendar.to_date(state.tick)
     finished_tick = state.endgame.finished_tick
     print(f"seed: {seed}")
+    print(f"player: {state.dynasty.active_gens.id}:{state.dynasty.active_character_id}")
     print(f"policy: {policy}, years: {years}")
     print(f"commands: {commands}")
     print(
@@ -161,6 +208,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     check_parser = subparsers.add_parser("check", help="validate content and a save/load roundtrip")
     check_parser.add_argument("--content", type=Path, default=None)
     check_parser.add_argument("--seed", type=int, default=1)
+    check_parser.add_argument("--dynasty", default=None)
+    check_parser.add_argument("--character", default=None)
     check_parser.add_argument("--save-dir", type=Path, default=None)
 
     run_parser = subparsers.add_parser("run", help="run the campaign headless")
@@ -168,6 +217,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_parser.add_argument("--seed", type=int, default=1)
     run_parser.add_argument("--years", type=int, default=400)
     run_parser.add_argument("--policy", choices=("idle",), default="idle")
+    run_parser.add_argument("--dynasty", default=None)
+    run_parser.add_argument("--character", default=None)
     run_parser.add_argument("--save-dir", type=Path, default=None)
 
     args = parser.parse_args(argv)
@@ -176,9 +227,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         content_root = resolve_content_root(args.content)
         seed = args.seed
         if save_dir := args.save_dir:
-            return _check(content_root, save_dir, seed)
+            return _check(
+                content_root,
+                save_dir,
+                seed,
+                args.dynasty,
+                args.character,
+            )
         with tempfile.TemporaryDirectory(prefix="senator_of_rome_check_") as temporary:
-            return _check(content_root, Path(temporary), seed)
+            return _check(
+                content_root,
+                Path(temporary),
+                seed,
+                args.dynasty,
+                args.character,
+            )
 
     if args.command == "run":
         content_root = resolve_content_root(args.content)
@@ -188,6 +251,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.seed,
             args.years,
             args.policy,
+            args.dynasty,
+            args.character,
         )
 
     parser.error(f"unknown command: {args.command!r}")

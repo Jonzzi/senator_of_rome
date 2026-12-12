@@ -58,3 +58,29 @@ messages:
       secrecy: restricted
       display: verbal
     replies: []
+  - id: kin_death_notice
+    category: personal
+    channel: familia
+    delivery: letter
+    urgency: 2
+    importance: 3
+    reliability: 3
+    claim:
+      statement_key: message.kin_death_notice.text
+      truth: "true"
+      secrecy: restricted
+      display: exact
+    replies: []
+  - id: rivalry_notice
+    category: personal
+    channel: familia
+    delivery: letter
+    urgency: 1
+    importance: 2
+    reliability: 2
+    claim:
+      statement_key: message.rivalry_notice.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+    replies: []

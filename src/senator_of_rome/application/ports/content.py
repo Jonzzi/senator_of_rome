@@ -11,7 +11,10 @@ from senator_of_rome.application.ports.text import TextPort
 from senator_of_rome.application.views.map_view import MapView
 from senator_of_rome.core.ids import EntityRef, ScenarioId, require_id
 from senator_of_rome.core.time import MONTHS_PER_YEAR, CampaignCalendar
+from senator_of_rome.domain.dynasty.character import Character
+from senator_of_rome.domain.dynasty.gens import Gens
 from senator_of_rome.domain.dynasty.life_stage import LifeStage
+from senator_of_rome.domain.dynasty.rules import DynastyRules
 from senator_of_rome.domain.information.claims import ClaimDisplay, ClaimTruth
 from senator_of_rome.domain.information.facts import Secrecy
 from senator_of_rome.domain.information.messages import (
@@ -385,6 +388,57 @@ class ScenarioStart:
         object.__setattr__(self, "contested", tuple(sorted(set(self.contested))))
 
 
+@dataclass(frozen=True, slots=True)
+class DynastyDefinition:
+    """One playable gens and its authored starting family tree."""
+
+    gens: Gens
+    characters: tuple[Character, ...]
+    start_character_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.gens, Gens):
+            raise TypeError("dynasty.gens must be a Gens")
+        characters = tuple(self.characters)
+        if not characters:
+            raise ValueError("dynasty.characters must not be empty")
+        for character in characters:
+            if not isinstance(character, Character):
+                raise TypeError("dynasty.characters must contain Character values")
+            if character.gens_id != self.gens.id:
+                raise ValueError(
+                    f"character {character.id!r} does not belong to gens {self.gens.id!r}"
+                )
+        ids = {character.id for character in characters}
+        if len(ids) != len(characters):
+            raise ValueError("dynasty.characters must have unique ids")
+        start = self.start_character_id
+        if start is not None:
+            start = require_id(start, field="dynasty.start_character_id")
+            if start not in ids:
+                raise ValueError(f"start character {start!r} is not in the dynasty")
+        object.__setattr__(self, "characters", characters)
+        object.__setattr__(self, "start_character_id", start)
+
+    @property
+    def id(self) -> str:
+        """The gens id."""
+        return self.gens.id
+
+    def start_character(self) -> Character:
+        """Return the content-defined default character."""
+        if self.start_character_id is not None:
+            for character in self.characters:
+                if character.id == self.start_character_id:
+                    return character
+        living = [character for character in self.characters if character.alive]
+        if not living:
+            raise ValueError(f"dynasty {self.gens.id!r} has no living characters")
+        return min(
+            living, key=lambda character: (character.birth.chronological_key(), character.id)
+        )
+
+
 class ContentPort(TextPort, Protocol):
     """Read-only access to static content needed by the application layer."""
 
@@ -403,7 +457,14 @@ class ContentPort(TextPort, Protocol):
     @property
     def information_rules(self) -> InformationRules: ...
 
+    @property
+    def dynasty_rules(self) -> DynastyRules: ...
+
     def scenario_start(self) -> ScenarioStart: ...
+
+    def dynasty_definitions(self) -> tuple[DynastyDefinition, ...]: ...
+
+    def dynasty_definition(self, dynasty_id: str) -> DynastyDefinition: ...
 
     def message_definition(self, message_id: str) -> MessageDefinition: ...
 

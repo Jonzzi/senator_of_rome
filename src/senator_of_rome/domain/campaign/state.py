@@ -61,7 +61,7 @@ class CampaignState:
         for record in self.rng_streams:
             if not isinstance(record, dict):
                 raise TypeError("state.rng_streams entries must be mappings")
-        actor_id = self.dynasty.player.actor_id
+        actor_id = self.dynasty.active_character_id
         if actor_id not in self.information.knowledge:
             raise ValueError(f"state has no knowledge for active actor {actor_id!r}")
         if self.turn.finished != self.endgame.is_finished:

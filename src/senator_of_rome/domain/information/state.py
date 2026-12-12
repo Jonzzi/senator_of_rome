@@ -9,6 +9,7 @@ from typing import TypeVar
 from senator_of_rome.core._validation import require_int
 from senator_of_rome.core.ids import require_id
 from senator_of_rome.core.time import Tick
+from senator_of_rome.domain.information.archive import ArchiveEntry
 from senator_of_rome.domain.information.beliefs import Belief
 from senator_of_rome.domain.information.claims import Claim
 from senator_of_rome.domain.information.facts import Fact
@@ -16,7 +17,7 @@ from senator_of_rome.domain.information.investigations import Investigation
 from senator_of_rome.domain.information.messages import Message, MessageStatus
 from senator_of_rome.domain.information.secrets import Secret
 
-_ID_PREFIXES = frozenset({"fact", "claim", "belief", "msg", "secret", "investigation"})
+_ID_PREFIXES = frozenset({"fact", "claim", "belief", "msg", "secret", "investigation", "archive"})
 _ACTIVE_STATUSES = frozenset({MessageStatus.SCHEDULED, MessageStatus.QUEUED, MessageStatus.READ})
 EntityT = TypeVar(
     "EntityT",
@@ -26,6 +27,7 @@ EntityT = TypeVar(
     Investigation,
     Belief,
     Message,
+    ArchiveEntry,
 )
 
 
@@ -73,6 +75,7 @@ class InformationState:
     messages: tuple[Message, ...] = ()
     secrets: dict[str, Secret] = field(default_factory=dict)
     investigations: dict[str, Investigation] = field(default_factory=dict)
+    archives: dict[str, ArchiveEntry] = field(default_factory=dict)
     sequences: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -85,6 +88,7 @@ class InformationState:
             Investigation,
             "information.investigations",
         )
+        self.archives = self._normalize_map(self.archives, ArchiveEntry, "information.archives")
         self.beliefs = self._normalize_tuple(self.beliefs, Belief, "information.beliefs")
         self.messages = self._normalize_tuple(self.messages, Message, "information.messages")
         self.sequences = self._normalize_sequences(self.sequences)
@@ -255,6 +259,38 @@ class InformationState:
                 raise ValueError(f"message references unknown claim {claim_id!r}")
         self.messages = (*self.messages, message)
 
+    # -- family archive ------------------------------------------------------
+
+    def add_archive(self, entry: ArchiveEntry) -> None:
+        """Register one family archive record."""
+        if not isinstance(entry, ArchiveEntry):
+            raise TypeError("information.archives values must be ArchiveEntry")
+        if entry.id in self.archives:
+            raise ValueError(f"duplicate archive id: {entry.id}")
+        if entry.source_message_id is not None and not any(
+            message.id == entry.source_message_id for message in self.messages
+        ):
+            raise ValueError(
+                f"archive entry references unknown message {entry.source_message_id!r}"
+            )
+        self.archives[entry.id] = entry
+
+    def archive_for_message(self, message_id: str) -> ArchiveEntry | None:
+        """Return the archive entry that preserves a message, if any."""
+        for entry in self.archives.values():
+            if entry.source_message_id == message_id:
+                return entry
+        return None
+
+    def archives_for(self, gens_id: str) -> tuple[ArchiveEntry, ...]:
+        """Return a gens archive in deterministic creation order."""
+        return tuple(
+            sorted(
+                (entry for entry in self.archives.values() if entry.gens_id == gens_id),
+                key=lambda entry: (entry.created_tick, entry.id),
+            )
+        )
+
     # -- messages ------------------------------------------------------------
 
     def message(self, message_id: str) -> Message:
@@ -346,14 +382,28 @@ class InformationState:
     def prune_history(self, limit: int) -> int:
         """Drop the oldest answered/lost messages above ``limit``.
 
-        Scheduled, queued and read messages are never removed.  Returns the
-        number of removed messages.
+        Scheduled, queued and read messages are never removed. Messages kept in
+        the family archive are protected as well. Returns the number of removed
+        messages.
         """
         maximum = require_int(limit, field="information.history_limit")
         if maximum < 0:
             raise ValueError("information.history_limit must be non-negative")
-        active = [message for message in self.messages if message.status in _ACTIVE_STATUSES]
-        history = [message for message in self.messages if message.status not in _ACTIVE_STATUSES]
+        archived = {
+            entry.source_message_id
+            for entry in self.archives.values()
+            if entry.source_message_id is not None
+        }
+        active = [
+            message
+            for message in self.messages
+            if message.status in _ACTIVE_STATUSES or message.id in archived
+        ]
+        history = [
+            message
+            for message in self.messages
+            if message.status not in _ACTIVE_STATUSES and message.id not in archived
+        ]
         allowed = max(0, maximum - len(active))
         if len(history) <= allowed:
             return 0
@@ -364,9 +414,10 @@ class InformationState:
             ]
         }
         before = len(self.messages)
+        protected = _ACTIVE_STATUSES
         self.messages = tuple(
             message
             for message in self.messages
-            if message.status in _ACTIVE_STATUSES or message.id in keep
+            if message.status in protected or message.id in archived or message.id in keep
         )
         return before - len(self.messages)

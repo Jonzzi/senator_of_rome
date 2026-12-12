@@ -43,7 +43,7 @@ def test_state_codec_roundtrips_a_finished_campaign(registry: ContentRegistry) -
 
 def test_state_codec_rejects_inconsistent_endgame(registry: ContentRegistry) -> None:
     encoded = encode_state(create_campaign(registry, campaign_seed=7))
-    encoded["endgame"] = {"status": "running", "finished_tick": 5}
+    encoded["endgame"] = {"status": "running", "finished_tick": 5, "reason": None}
 
     with pytest.raises(StateDecodeError, match=r"endgame\.finished_tick"):
         decode_state(encoded)
@@ -53,7 +53,11 @@ def test_state_codec_rejects_finished_endgame_without_finished_turn(
     registry: ContentRegistry,
 ) -> None:
     encoded = encode_state(create_campaign(registry, campaign_seed=7))
-    encoded["endgame"] = {"status": "finished", "finished_tick": 5}
+    encoded["endgame"] = {
+        "status": "finished",
+        "finished_tick": 5,
+        "reason": "campaign_end",
+    }
 
     with pytest.raises(StateDecodeError, match="must agree"):
         decode_state(encoded)

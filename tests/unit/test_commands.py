@@ -61,7 +61,7 @@ def test_advance_phase_command_updates_view_and_journal(registry: ContentRegistr
     assert entry.payload == {}
     assert entry.turn == 0
     assert entry.tick == 0
-    assert entry.actor_id == "player"
+    assert entry.actor_id == session.state.dynasty.active_character_id
     assert entry.state_hash_before == before
     assert entry.state_hash_after == session.state_hash()
     assert entry.state_hash_before != entry.state_hash_after

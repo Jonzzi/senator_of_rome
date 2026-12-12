@@ -40,15 +40,17 @@ class DeskScreen(Screen):
         self._mouse_pos: tuple[int, int] = (0, 0)
         self._selected_id: str | None = None
         self._letter_offset = 0
+        close_x = SCREEN_WIDTH - MARGIN - 160
+        bottom_y = SCREEN_HEIGHT - MARGIN - BUTTON_HEIGHT
         self._close_button = Button(
-            pygame.Rect(
-                SCREEN_WIDTH - MARGIN - 160,
-                SCREEN_HEIGHT - MARGIN - BUTTON_HEIGHT,
-                160,
-                BUTTON_HEIGHT,
-            ),
+            pygame.Rect(close_x, bottom_y, 160, BUTTON_HEIGHT),
             "",
             "close",
+        )
+        self._archive_button = Button(
+            pygame.Rect(close_x - 20 - 200, bottom_y, 200, BUTTON_HEIGHT),
+            "",
+            "archive",
         )
 
     def on_enter(self, controller: UiController) -> None:
@@ -107,6 +109,12 @@ class DeskScreen(Screen):
 
         self._close_button.label = controller.text("ui.desk.close")
         self._close_button.draw(surface, fonts, theme, self._mouse_pos)
+        letter = self._selected_letter(controller)
+        self._archive_button.label = controller.text(
+            "ui.desk.archived" if letter is not None and letter.archived else "ui.desk.archive"
+        )
+        self._archive_button.enabled = letter is not None and letter.can_archive
+        self._archive_button.draw(surface, fonts, theme, self._mouse_pos)
 
         if not controller.view.letters:
             draw_text_centered(
@@ -317,9 +325,16 @@ class DeskScreen(Screen):
 
     # -- input ------------------------------------------------------------
 
+    def _archive_selected(self, controller: UiController) -> None:
+        letter = self._selected_letter(controller)
+        if letter is not None and letter.can_archive:
+            controller.archive_message(letter.id)
+
     def _handle_key(self, key: int, controller: UiController) -> None:
         if key == pygame.K_ESCAPE or key == pygame.K_l:
             controller.close_desk()
+        elif key == pygame.K_a:
+            self._archive_selected(controller)
         elif key == pygame.K_F5:
             controller.quicksave()
         elif key == pygame.K_F9:
@@ -332,6 +347,9 @@ class DeskScreen(Screen):
     ) -> None:
         if self._close_button.hit(position):
             controller.close_desk()
+            return
+        if self._archive_button.hit(position):
+            self._archive_selected(controller)
             return
         list_rect = pygame.Rect(MARGIN, _CONTENT_TOP, _LIST_WIDTH, _CONTENT_HEIGHT)
         letters = self._visible_letters(controller)

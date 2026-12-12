@@ -20,3 +20,22 @@ information:
   priority_importance_weight: 1
   quantity_low_max: 2
   quantity_high_min: 8
+# Dynasty and succession. TODO(balance): tune against 400-year campaign metrics.
+dynasty:
+  life_stage:
+    childhood_max_age: 16
+    cursus_max_age: 30
+  mortality:
+    child_max_age: 12
+    child_annual_per_10000: 120
+    adult_annual_per_10000: 150
+    senior_age: 60
+    senior_step_per_10000: 120
+    max_age: 90
+  succession:
+    resentment_base: 20
+    ambition_weight_percent: 30
+    loyalty_weight_percent: 35
+    bond_weight_percent: 15
+    rivalry_threshold: 45
+    will_cost_ap: 1
