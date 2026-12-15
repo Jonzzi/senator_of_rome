@@ -1,11 +1,79 @@
-# TODO(content): test-only traits. The canonical trait list is still pending.
+# Canonical Wave 0 traits (docs/canon/passports/traits.md).
+# 12 positive, 12 negative, 6 neutral. Names and descriptions live in
+# content/localization/ru.yaml. Trait effects are TODO(engine).
 format: 1
 traits:
-  - id: test_trait_proud
-    kind: neutral
-  - id: test_trait_loyal
+  # Positive
+  - id: energetic
     kind: positive
-  - id: test_trait_cautious
+    conflicts: [lazy]
+  - id: quick_witted
+    kind: positive
+  - id: cunning
+    kind: positive
+  - id: pious
+    kind: positive
+  - id: brave
+    kind: positive
+    conflicts: [cowardly]
+  - id: honest
+    kind: positive
+  - id: eloquent
+    kind: positive
+  - id: curious
+    kind: positive
+  - id: obedient
+    kind: positive
+    conflicts: [rebellious]
+  - id: cheerful
+    kind: positive
+    conflicts: [melancholic]
+  - id: generous
+    kind: positive
+    conflicts: [greedy]
+  - id: wise
+    kind: positive
+  # Negative
+  - id: lazy
+    kind: negative
+    conflicts: [energetic]
+  - id: melancholic
+    kind: negative
+    conflicts: [cheerful]
+  - id: drunkard
+    kind: negative
+  - id: gambler
+    kind: negative
+  - id: lecherous
+    kind: negative
+  - id: cruel
+    kind: negative
+  - id: cowardly
+    kind: negative
+    conflicts: [brave]
+  - id: proud
+    kind: negative
+  - id: greedy
+    kind: negative
+    conflicts: [generous, spendthrift]
+  - id: spendthrift
+    kind: negative
+    conflicts: [greedy]
+  - id: rebellious
+    kind: negative
+    conflicts: [obedient]
+  - id: sickly
+    kind: negative
+  # Neutral
+  - id: mischievous
     kind: neutral
-  - id: test_trait_ambitious
+  - id: thoughtful
+    kind: neutral
+  - id: quarrelsome
+    kind: neutral
+  - id: quiet
+    kind: neutral
+  - id: spoiled
+    kind: neutral
+  - id: downtrodden
     kind: neutral

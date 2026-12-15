@@ -1,0 +1,11 @@
+# TODO(content): test-only traits. The canonical trait list is still pending.
+format: 1
+traits:
+  - id: test_trait_proud
+    kind: neutral
+  - id: test_trait_loyal
+    kind: positive
+  - id: test_trait_cautious
+    kind: neutral
+  - id: test_trait_ambitious
+    kind: neutral

@@ -29,6 +29,8 @@ _SEMVER = r"^[0-9]+\.[0-9]+\.[0-9]+$"
 Coordinate = Annotated[int, Field(ge=-100_000, le=100_000)]
 LifeStageName = Literal["childhood", "cursus", "full"]
 SexName = Literal["male", "female"]
+SocialClassName = Literal["patrician", "plebeian"]
+CharacterStatusName = Literal["senator", "equestrian", "wife", "daughter", "child"]
 ScalarValue = StrictStr | StrictInt | StrictBool
 SecrecyName = Literal["public", "restricted", "secret"]
 ClaimTruthName = Literal["true", "false", "partial", "unknown"]
@@ -661,6 +663,26 @@ class PersonalitySpec(_StrictModel):
     bond: Annotated[int, Field(ge=0, le=100)] = 50
 
 
+class AttributesSpec(_StrictModel):
+    """Visible capabilities: four 1..5 ratings and two 0..100 ratings."""
+
+    virtus: Annotated[int, Field(ge=1, le=5)] = 3
+    prudentia: Annotated[int, Field(ge=1, le=5)] = 3
+    gratia: Annotated[int, Field(ge=1, le=5)] = 3
+    astutia: Annotated[int, Field(ge=1, le=5)] = 3
+    fama: Annotated[int, Field(ge=0, le=100)] = 50
+    pietas: Annotated[int, Field(ge=0, le=100)] = 50
+
+
+class ReputationSpec(_StrictModel):
+    """Gens reputation by audience, on a -100..+100 scale."""
+
+    plebs: Annotated[int, Field(ge=-100, le=100)] = 0
+    senate: Annotated[int, Field(ge=-100, le=100)] = 0
+    army: Annotated[int, Field(ge=-100, le=100)] = 0
+    priests: Annotated[int, Field(ge=-100, le=100)] = 0
+
+
 class CharacterSpec(_StrictModel):
     """One starting member of a gens."""
 
@@ -674,17 +696,25 @@ class CharacterSpec(_StrictModel):
     legitimate: bool = True
     traits: tuple[str, ...] = ()
     personality: PersonalitySpec = Field(default_factory=PersonalitySpec)
+    attributes: AttributesSpec = Field(default_factory=AttributesSpec)
+    status: CharacterStatusName | None = None
+    head_of_gens: StrictBool = False
+    office: str | None = None
+    former_offices: tuple[str, ...] = ()
+    epithets: tuple[str, ...] = ()
+    natal_gens: str | None = None
+    spouse: str | None = None
 
-    @field_validator("id", "father", "mother")
+    @field_validator("id", "father", "mother", "natal_gens", "spouse", "office")
     @classmethod
     def _validate_ids(cls, value: str | None) -> str | None:
         if value is None:
             return None
         return _validate_identifier(value)
 
-    @field_validator("traits")
+    @field_validator("traits", "former_offices", "epithets")
     @classmethod
-    def _validate_traits(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+    def _validate_ids_tuple(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         for item in value:
             _validate_identifier(item)
         return value
@@ -702,7 +732,10 @@ class DynastySpec(_StrictModel):
 
     id: str
     succession_law: str
+    social_class: SocialClassName = "plebeian"
     start_character: str | None = None
+    reputation: ReputationSpec = Field(default_factory=ReputationSpec)
+    relations: dict[str, Annotated[int, Field(ge=-100, le=100)]] = Field(default_factory=dict)
     members: Annotated[tuple[CharacterSpec, ...], Field(min_length=1)]
 
     @field_validator("id", "succession_law", "start_character")
@@ -711,6 +744,13 @@ class DynastySpec(_StrictModel):
         if value is None:
             return None
         return _validate_identifier(value)
+
+    @field_validator("relations")
+    @classmethod
+    def _validate_relations(cls, value: dict[str, int]) -> dict[str, int]:
+        for key in value:
+            _validate_identifier(key)
+        return value
 
     @model_validator(mode="after")
     def _validate_members(self) -> DynastySpec:
@@ -721,6 +761,8 @@ class DynastySpec(_StrictModel):
             raise ValueError(
                 f"dynasty {self.id!r} start_character {self.start_character!r} is not a member"
             )
+        if self.id in self.relations:
+            raise ValueError(f"dynasty {self.id!r} cannot have a relation with itself")
         return self
 
 
@@ -743,11 +785,19 @@ class TraitSpec(_StrictModel):
 
     id: str
     kind: Literal["positive", "negative", "neutral"] = "neutral"
+    conflicts: tuple[str, ...] = ()
 
     @field_validator("id")
     @classmethod
     def _validate_id(cls, value: str) -> str:
         return _validate_identifier(value)
+
+    @field_validator("conflicts")
+    @classmethod
+    def _validate_conflicts(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for item in value:
+            _validate_identifier(item)
+        return value
 
 
 class TraitDocument(_StrictModel):

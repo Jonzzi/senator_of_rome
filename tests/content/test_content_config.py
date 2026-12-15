@@ -26,21 +26,24 @@ from senator_of_rome.core.time import TICKS_PER_YEAR, CampaignCalendar
 from senator_of_rome.domain.dynasty.life_stage import LifeStage
 
 
-def test_manifest_pins_versions_and_lists_loaded_files(content_root: Path) -> None:
-    manifest = load_manifest(content_root / "manifest.yaml")
-    assert manifest.content_version == "0.1.0"
-    assert manifest.schema_version == 4
+def test_manifest_pins_versions_and_lists_loaded_files(canonical_content_root: Path) -> None:
+    manifest = load_manifest(canonical_content_root / "manifest.yaml")
+    assert manifest.content_version == "0.2.0"
+    assert manifest.schema_version == 5
     assert {
         "core/calendar.yaml",
         "core/balance.yaml",
         "core/map.yaml",
+        "core/families.yaml",
+        "core/traits.yaml",
+        "core/laws.yaml",
         "scenarios/start_300bc.yaml",
         "messages/core.yaml",
         "actions/core.yaml",
         "letters/core.yaml",
         "localization/ru.yaml",
     } <= set(manifest.files)
-    validate_manifest(manifest, content_root)
+    validate_manifest(manifest, canonical_content_root)
 
 
 def test_calendar_defines_the_400_year_horizon(content_root: Path) -> None:
@@ -78,7 +81,7 @@ def test_balance_defines_turn_coefficients(content_root: Path) -> None:
 
 def test_registry_exposes_application_contract(registry: ContentRegistry) -> None:
     assert registry.content_version == "0.1.0"
-    assert registry.schema_version == 4
+    assert registry.schema_version == 5
 
     calendar_info = registry.calendar_info
     assert calendar_info.calendar.total_ticks == 9600

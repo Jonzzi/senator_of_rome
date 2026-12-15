@@ -1,0 +1,6 @@
+# Laws are patches over rules. Only the default succession law is implemented
+# in this increment; content may not reference an unknown succession law.
+format: 1
+laws:
+  - id: agnatic_primogeniture
+    kind: succession

@@ -1,8 +1,55 @@
-# TODO(content): test-only letter topics. Replace with authored content.
+# Canonical Wave 0 letter topics. Each topic fixes the recipient role, costs
+# one AP and schedules exactly one closing reply.
+# Source: docs/canon/passports/letters_actions_ui.md, section 3.
 format: 1
 topics:
-  - id: test_ask_harvest
-    recipient: test_senator
+  - id: letter_to_wife
+    recipient: wife
     cost_ap: 1
-    reply_message: test_harvest_reply
+    reply_message: reply_from_wife
     reply_delay_ticks: 1
+  - id: letter_to_son
+    recipient: son
+    cost_ap: 1
+    reply_message: reply_from_son
+    reply_delay_ticks: 1
+  - id: letter_to_friend
+    recipient: friend
+    cost_ap: 1
+    reply_message: reply_from_friend
+    reply_delay_ticks: 1
+  - id: letter_to_client
+    recipient: client
+    cost_ap: 1
+    reply_message: reply_from_client
+    reply_delay_ticks: 1
+  - id: letter_to_senator
+    recipient: senator
+    cost_ap: 1
+    reply_message: reply_from_senator
+    reply_delay_ticks: 2
+  - id: letter_to_governor
+    recipient: provincial_governor
+    cost_ap: 1
+    reply_message: reply_from_governor
+    reply_delay_ticks: 2
+  - id: ask_about_harvest
+    recipient: estate_steward
+    cost_ap: 1
+    reply_message: reply_about_harvest
+    reply_delay_ticks: 1
+  - id: ask_about_senate
+    recipient: senator
+    cost_ap: 1
+    reply_message: reply_about_senate
+    reply_delay_ticks: 2
+  - id: request_loan
+    recipient: creditor
+    cost_ap: 1
+    reply_message: reply_about_loan
+    reply_delay_ticks: 2
+  - id: propose_marriage
+    recipient: family_kinsman
+    cost_ap: 1
+    reply_message: reply_about_marriage
+    reply_delay_ticks: 2

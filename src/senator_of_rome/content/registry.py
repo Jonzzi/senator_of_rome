@@ -62,8 +62,14 @@ from senator_of_rome.content.schema import (
 from senator_of_rome.core.ids import CharacterId, EntityRef, GensId, ScenarioId
 from senator_of_rome.core.time import CampaignCalendar
 from senator_of_rome.domain.dynasty.birth import BirthDate
-from senator_of_rome.domain.dynasty.character import Character, Personality, Sex
-from senator_of_rome.domain.dynasty.gens import Gens
+from senator_of_rome.domain.dynasty.character import (
+    Attributes,
+    Character,
+    CharacterStatus,
+    Personality,
+    Sex,
+)
+from senator_of_rome.domain.dynasty.gens import Gens, Reputation, SocialClass
 from senator_of_rome.domain.dynasty.life_stage import LifeStage, LifeStagePolicy
 from senator_of_rome.domain.dynasty.rules import (
     DynastyRules,
@@ -164,7 +170,18 @@ def _letter_from_spec(spec: LetterTopicSpec) -> LetterTopicDefinition:
 
 def _dynasty_from_spec(spec: DynastySpec) -> DynastyDefinition:
     """Convert a validated dynasty spec into a domain definition."""
-    gens = Gens(id=GensId(spec.id), succession_law=spec.succession_law)
+    gens = Gens(
+        id=GensId(spec.id),
+        succession_law=spec.succession_law,
+        social_class=SocialClass(spec.social_class),
+        reputation=Reputation(
+            plebs=spec.reputation.plebs,
+            senate=spec.reputation.senate,
+            army=spec.reputation.army,
+            priests=spec.reputation.priests,
+        ),
+        relations=dict(spec.relations),
+    )
     characters: list[Character] = []
     for member in spec.members:
         characters.append(
@@ -186,6 +203,21 @@ def _dynasty_from_spec(spec: DynastySpec) -> DynastyDefinition:
                     loyalty=member.personality.loyalty,
                     bond=member.personality.bond,
                 ),
+                attributes=Attributes(
+                    virtus=member.attributes.virtus,
+                    prudentia=member.attributes.prudentia,
+                    gratia=member.attributes.gratia,
+                    astutia=member.attributes.astutia,
+                    fama=member.attributes.fama,
+                    pietas=member.attributes.pietas,
+                ),
+                status=(None if member.status is None else CharacterStatus(member.status)),
+                head_of_gens=member.head_of_gens,
+                office=member.office,
+                former_offices=member.former_offices,
+                epithets=member.epithets,
+                natal_gens_id=(None if member.natal_gens is None else GensId(member.natal_gens)),
+                spouse_id=(None if member.spouse is None else CharacterId(member.spouse)),
             )
         )
     return DynastyDefinition(

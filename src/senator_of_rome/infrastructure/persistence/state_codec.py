@@ -24,8 +24,14 @@ from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.campaign.meta import CampaignMeta
 from senator_of_rome.domain.campaign.state import CampaignState
 from senator_of_rome.domain.dynasty.birth import BirthDate
-from senator_of_rome.domain.dynasty.character import Character, Personality, Sex
-from senator_of_rome.domain.dynasty.gens import Gens
+from senator_of_rome.domain.dynasty.character import (
+    Attributes,
+    Character,
+    CharacterStatus,
+    Personality,
+    Sex,
+)
+from senator_of_rome.domain.dynasty.gens import Gens, Reputation, SocialClass
 from senator_of_rome.domain.dynasty.rivalry import Rivalry
 from senator_of_rome.domain.dynasty.state import DynastyState
 from senator_of_rome.domain.dynasty.will import Will
@@ -397,9 +403,30 @@ def _decode_personality(value: object, field: str) -> Personality:
 
 def _decode_gens(value: object, field: str) -> Gens:
     data = _mapping(value, field)
+    reputation = _mapping(_required(data, "reputation", field), f"{field}.reputation")
     return Gens(
         id=GensId(_string(data, "id", field)),
         succession_law=_string(data, "succession_law", field),
+        social_class=SocialClass(_string(data, "social_class", field)),
+        reputation=Reputation(
+            plebs=_integer(reputation, "plebs", f"{field}.reputation"),
+            senate=_integer(reputation, "senate", f"{field}.reputation"),
+            army=_integer(reputation, "army", f"{field}.reputation"),
+            priests=_integer(reputation, "priests", f"{field}.reputation"),
+        ),
+        relations=_integer_mapping(data, "relations", field),
+    )
+
+
+def _decode_attributes(value: object, field: str) -> Attributes:
+    data = _mapping(value, field)
+    return Attributes(
+        virtus=_integer(data, "virtus", field),
+        prudentia=_integer(data, "prudentia", field),
+        gratia=_integer(data, "gratia", field),
+        astutia=_integer(data, "astutia", field),
+        fama=_integer(data, "fama", field),
+        pietas=_integer(data, "pietas", field),
     )
 
 
@@ -407,6 +434,10 @@ def _decode_character(value: object, field: str) -> Character:
     data = _mapping(value, field)
     father = _optional_string(data, "father_id", field)
     mother = _optional_string(data, "mother_id", field)
+    spouse = _optional_string(data, "spouse_id", field)
+    natal_gens = _optional_string(data, "natal_gens_id", field)
+    office = _optional_string(data, "office", field)
+    status = _optional_string(data, "status", field)
     death_tick = _optional_integer(data, "death_tick", field)
     return Character(
         id=CharacterId(_string(data, "id", field)),
@@ -421,6 +452,17 @@ def _decode_character(value: object, field: str) -> Character:
             _required(data, "personality", field),
             f"{field}.personality",
         ),
+        attributes=_decode_attributes(
+            _required(data, "attributes", field),
+            f"{field}.attributes",
+        ),
+        status=None if status is None else CharacterStatus(status),
+        head_of_gens=_boolean(data, "head_of_gens", field),
+        office=office,
+        former_offices=_string_tuple(data, "former_offices", field),
+        epithets=_string_tuple(data, "epithets", field),
+        natal_gens_id=None if natal_gens is None else GensId(natal_gens),
+        spouse_id=None if spouse is None else CharacterId(spouse),
         alive=_boolean(data, "alive", field),
         death_tick=None if death_tick is None else Tick(death_tick),
     )

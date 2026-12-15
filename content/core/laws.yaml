@@ -1,5 +1,5 @@
-# Laws are patches over rules. Only the default succession law is implemented
-# in this increment; content may not reference an unknown succession law.
+# Canonical Wave 0 laws (docs/canon/passports/laws.md). Only the implemented
+# succession law is content; the other three stay passports with TODO(engine).
 format: 1
 laws:
   - id: agnatic_primogeniture

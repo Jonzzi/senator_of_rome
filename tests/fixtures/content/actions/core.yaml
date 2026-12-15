@@ -1,0 +1,11 @@
+# TODO(content): test-only actions. Replace with authored content.
+format: 1
+actions:
+  - id: consult_rumors
+    phase: personal
+    cost_ap: 1
+    effects:
+      - type: queue_message
+        message_id: test_harvest_rumor
+        delay_ticks: 0
+        recipient: player

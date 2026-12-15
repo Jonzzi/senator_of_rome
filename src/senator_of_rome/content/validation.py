@@ -12,6 +12,7 @@ import string
 from collections.abc import Mapping, Sequence
 from math import isfinite
 from pathlib import Path
+from types import MappingProxyType
 
 from senator_of_rome.content.loader import ContentError
 from senator_of_rome.content.schema import (
@@ -20,6 +21,8 @@ from senator_of_rome.content.schema import (
     BalanceDocument,
     CalendarDocument,
     ClaimTemplateSpec,
+    CreateFactEffectSpec,
+    CreateObligationEffectSpec,
     EffectSpec,
     FamilyDocument,
     LawDocument,
@@ -51,6 +54,235 @@ GRID_WIDTH = 1920
 GRID_HEIGHT = 1080
 START_PROVINCE = "latium"
 INDEPENDENT_CONTROLLER = "independent"
+
+CANONICAL_CORRESPONDENTS = frozenset(
+    {
+        "senate_secretary",
+        "provincial_governor",
+        "estate_steward",
+        "family_kinsman",
+        "legion_legate",
+        "priest_college",
+        "foreign_envoy",
+        "creditor",
+        "political_ally",
+        "political_rival",
+        "rumor_monger",
+        "wife",
+        "son",
+        "friend",
+        "client",
+        "senator",
+    }
+)
+
+CANONICAL_INCOMING_CATEGORIES: Mapping[str, str] = MappingProxyType(
+    {
+        "senate_summons": "official",
+        "law_notice": "official",
+        "office_appointment": "official",
+        "election_report": "official",
+        "province_money_request": "administrative",
+        "colleague_denunciation": "administrative",
+        "battle_victory_report": "military",
+        "battle_defeat_report": "military",
+        "wife_request": "personal",
+        "friend_debt_plea": "personal",
+        "marriage_proposal": "personal",
+        "condolence_letter": "personal",
+        "steward_report": "economic",
+        "debt_report": "economic",
+        "omen_report": "religious",
+        "law_support_request": "political",
+        "political_threat": "political",
+        "ally_plea": "external",
+        "scandal_rumor": "rumor",
+        "slave_revolt": "urgent",
+    }
+)
+
+CANONICAL_REPLY_LETTERS: Mapping[str, str] = MappingProxyType(
+    {
+        "reply_from_wife": "wife",
+        "reply_from_son": "son",
+        "reply_from_friend": "friend",
+        "reply_from_client": "client",
+        "reply_from_senator": "senator",
+        "reply_from_governor": "provincial_governor",
+        "reply_about_harvest": "estate_steward",
+        "reply_about_senate": "senator",
+        "reply_about_loan": "creditor",
+        "reply_about_marriage": "family_kinsman",
+    }
+)
+
+CANONICAL_SYSTEM_NOTICES: Mapping[str, str] = MappingProxyType(
+    {
+        "kin_death_notice": "estate_steward",
+        "rivalry_notice": "estate_steward",
+    }
+)
+
+CANONICAL_LETTER_TOPICS: Mapping[str, tuple[str, str, int]] = MappingProxyType(
+    {
+        "letter_to_wife": ("wife", "reply_from_wife", 1),
+        "letter_to_son": ("son", "reply_from_son", 1),
+        "letter_to_friend": ("friend", "reply_from_friend", 1),
+        "letter_to_client": ("client", "reply_from_client", 1),
+        "letter_to_senator": ("senator", "reply_from_senator", 2),
+        "letter_to_governor": ("provincial_governor", "reply_from_governor", 2),
+        "ask_about_harvest": ("estate_steward", "reply_about_harvest", 1),
+        "ask_about_senate": ("senator", "reply_about_senate", 2),
+        "request_loan": ("creditor", "reply_about_loan", 2),
+        "propose_marriage": ("family_kinsman", "reply_about_marriage", 2),
+    }
+)
+
+CANONICAL_ACTIONS: Mapping[str, tuple[str, str]] = MappingProxyType(
+    {
+        "family_time": ("personal", "family_time_spent"),
+        "consult_rumors": ("personal", "rumors_consulted"),
+        "visit_archive": ("personal", "archive_visited"),
+        "public_sacrifice": ("personal", "public_sacrifice_made"),
+        "inspect_estate": ("economy", "estate_inspected"),
+    }
+)
+
+_CANONICAL_MESSAGE_FACTS = frozenset(
+    {
+        "senate_session_called",
+        "law_passed",
+        "office_appointment_made",
+        "election_held",
+        "province_harvest_failed",
+        "province_funds_missing",
+        "battle_won",
+        "battle_lost",
+        "friend_in_debt",
+        "marriage_offer_made",
+        "harvest_sold",
+        "debt_due",
+        "omen_seen",
+        "law_debate_scheduled",
+        "political_threat_issued",
+        "ally_under_attack",
+        "wife_private_meeting",
+        "slaves_revolted",
+    }
+)
+
+_CANONICAL_REPLY_FACTS = frozenset(
+    {
+        "senate_attendance_promised",
+        "senate_excuse",
+        "senate_absence",
+        "law_acknowledged",
+        "law_protest",
+        "law_ignored",
+        "office_accepted",
+        "office_declined",
+        "office_terms_requested",
+        "election_congratulation",
+        "election_investigation",
+        "province_money_sent",
+        "province_money_refused",
+        "province_investigation",
+        "denunciation_investigation",
+        "denunciation_confrontation",
+        "denunciation_buried",
+        "triumph_requested",
+        "legion_rewarded",
+        "victory_report_requested",
+        "reinforcements_promised",
+        "retreat_ordered",
+        "defeat_explanation_requested",
+        "family_visit",
+        "gift_sent",
+        "family_refusal",
+        "loan_given",
+        "partial_loan",
+        "friend_debt_refused",
+        "marriage_considered",
+        "marriage_terms_requested",
+        "marriage_refused",
+        "condolence_invitation",
+        "condolence_ignored",
+        "steward_praised",
+        "estate_audit_ordered",
+        "steward_details_requested",
+        "debt_paid",
+        "debt_negotiation_started",
+        "debt_default",
+        "augur_consulted",
+        "public_sacrifice_made",
+        "omen_dismissed",
+        "law_bargain",
+        "law_terms_requested",
+        "law_support_refused",
+        "threat_defied",
+        "threat_yielded",
+        "mediation_sought",
+        "ally_help_promised",
+        "ally_delayed",
+        "ally_refused",
+        "scandal_denied",
+        "scandal_investigation_started",
+        "scandal_ignored",
+        "revolt_suppression_ordered",
+        "revolt_negotiation",
+        "revolt_ignored",
+    }
+)
+
+_CANONICAL_ACTION_FACTS = frozenset(
+    {
+        "family_time_spent",
+        "rumors_consulted",
+        "archive_visited",
+        "estate_inspected",
+    }
+)
+
+_CANONICAL_SYSTEM_FACTS = frozenset(
+    {
+        "letter_sent",
+        "character_died",
+        "succession",
+        "rivalry",
+        "obligation_expired",
+    }
+)
+
+CANONICAL_FACT_KINDS = (
+    _CANONICAL_MESSAGE_FACTS
+    | _CANONICAL_REPLY_FACTS
+    | _CANONICAL_ACTION_FACTS
+    | _CANONICAL_SYSTEM_FACTS
+)
+
+CANONICAL_OBLIGATION_KINDS = frozenset(
+    {
+        "attend_senate",
+        "take_office",
+        "send_province_money",
+        "reward_legion",
+        "send_reinforcements",
+        "pay_friend_debt",
+        "marriage_negotiation",
+        "thank_condolence",
+        "debt_negotiation",
+        "public_sacrifice",
+        "support_law",
+        "threat_negotiation",
+        "send_ally_help",
+        "suppress_revolt",
+        "investigate_province",
+        "investigate_denunciation",
+        "explain_defeat",
+        "estate_audit",
+        "scandal_investigation",
+    }
+)
 
 
 def derive_land_adjacency(
@@ -566,6 +798,205 @@ def validate_information(
         )
 
 
+def validate_wave0_information(
+    messages: MessageDocument,
+    actions: ActionDocument,
+    letters: LetterDocument,
+    *,
+    localization: Mapping[str, str],
+) -> None:
+    """Raise :class:`ContentError` unless the canonical information pack matches.
+
+    The generic :func:`validate_information` checks references and placeholders.
+    This check pins the Wave 0 slice itself: 32 messages (20 incoming, 10 reply
+    letters, 2 system notices), 10 letter topics and 5 actions, all canonical
+    facts and obligations, and no ``test_*`` placeholders.
+    """
+    errors: list[str] = []
+    messages_by_id = {message.id: message for message in messages.messages}
+    if len(messages_by_id) != len(messages.messages):
+        errors.append("message ids must be unique")
+
+    expected_message_ids = (
+        set(CANONICAL_INCOMING_CATEGORIES)
+        | set(CANONICAL_REPLY_LETTERS)
+        | set(CANONICAL_SYSTEM_NOTICES)
+    )
+    missing = sorted(expected_message_ids - set(messages_by_id))
+    extra = sorted(set(messages_by_id) - expected_message_ids)
+    if missing:
+        errors.append(f"missing canonical messages: {missing}")
+    if extra:
+        errors.append(f"unexpected messages in the canonical pack: {extra}")
+
+    for message in messages.messages:
+        where = f"message {message.id}"
+        if message.id.startswith("test_"):
+            errors.append(f"{where}: test_* ids are forbidden in canonical content")
+        text_key = f"message.{message.id}.text"
+        if text_key not in localization:
+            errors.append(f"{where}: missing localization key {text_key}")
+        if message.claim.statement_key != text_key:
+            errors.append(f"{where}: statement_key must be {text_key}")
+        if message.sender is None:
+            errors.append(f"{where}: sender is required")
+        elif message.sender not in CANONICAL_CORRESPONDENTS:
+            errors.append(f"{where}: unknown correspondent {message.sender!r}")
+        if (
+            message.claim.fact_kind is not None
+            and message.claim.fact_kind not in CANONICAL_FACT_KINDS
+        ):
+            errors.append(f"{where}: unknown fact kind {message.claim.fact_kind!r}")
+        for reply in message.replies:
+            reply_where = f"{where}.reply {reply.id}"
+            reply_key = f"message.{message.id}.reply.{reply.id}"
+            if reply_key not in localization:
+                errors.append(f"{reply_where}: missing localization key {reply_key}")
+            fact_effects = [
+                effect for effect in reply.effects if isinstance(effect, CreateFactEffectSpec)
+            ]
+            if len(fact_effects) > 1:
+                errors.append(f"{reply_where}: a reply may create at most one fact")
+            for effect in reply.effects:
+                if isinstance(effect, CreateFactEffectSpec):
+                    if effect.kind not in CANONICAL_FACT_KINDS:
+                        errors.append(f"{reply_where}: unknown fact kind {effect.kind!r}")
+                elif isinstance(effect, CreateObligationEffectSpec):
+                    if effect.kind not in CANONICAL_OBLIGATION_KINDS:
+                        errors.append(f"{reply_where}: unknown obligation {effect.kind!r}")
+                    if effect.due_in_ticks < 1:
+                        errors.append(f"{reply_where}: obligation delay must be at least one tick")
+
+    fact_free_incoming = {"wife_request", "condolence_letter"}
+    reply_count = 0
+    fact_reply_count = 0
+    for message_id, category in CANONICAL_INCOMING_CATEGORIES.items():
+        incoming_message = messages_by_id.get(message_id)
+        if incoming_message is None:
+            continue
+        where = f"message {message_id}"
+        if incoming_message.category != category:
+            errors.append(
+                f"{where}: expected category {category!r}, got {incoming_message.category!r}"
+            )
+        if len(incoming_message.replies) != 3:
+            errors.append(f"{where}: expected exactly 3 reply options")
+        reply_count += len(incoming_message.replies)
+        if message_id in fact_free_incoming:
+            if incoming_message.claim.fact_kind is not None:
+                errors.append(f"{where}: this personal letter must not create an objective fact")
+        elif incoming_message.claim.fact_kind is None:
+            errors.append(f"{where}: an objective fact kind is required")
+        for reply in incoming_message.replies:
+            if any(isinstance(effect, CreateFactEffectSpec) for effect in reply.effects):
+                fact_reply_count += 1
+    if reply_count != 60:
+        errors.append(f"expected 60 incoming reply options, got {reply_count}")
+    if fact_reply_count != 58:
+        errors.append(f"expected 58 replies that create a fact, got {fact_reply_count}")
+
+    for message_id, sender in CANONICAL_REPLY_LETTERS.items():
+        reply_letter = messages_by_id.get(message_id)
+        if reply_letter is None:
+            continue
+        where = f"message {message_id}"
+        if reply_letter.delivery != "letter":
+            errors.append(f"{where}: a reply letter must be delivered as a letter")
+        if reply_letter.replies:
+            errors.append(f"{where}: a reply letter must not have further replies")
+        if reply_letter.sender != sender:
+            errors.append(f"{where}: expected sender {sender!r}, got {reply_letter.sender!r}")
+
+    for message_id, sender in CANONICAL_SYSTEM_NOTICES.items():
+        system_notice = messages_by_id.get(message_id)
+        if system_notice is None:
+            continue
+        where = f"message {message_id}"
+        if system_notice.delivery != "letter":
+            errors.append(f"{where}: a system notice must be delivered as a letter")
+        if system_notice.sender != sender:
+            errors.append(f"{where}: expected sender {sender!r}, got {system_notice.sender!r}")
+
+    for correspondent in sorted(CANONICAL_CORRESPONDENTS):
+        key = f"correspondent.{correspondent}.name"
+        if key not in localization:
+            errors.append(f"missing localization key {key}")
+
+    topics_by_id = {topic.id: topic for topic in letters.topics}
+    if len(topics_by_id) != len(letters.topics):
+        errors.append("letter topic ids must be unique")
+    expected_topic_ids = set(CANONICAL_LETTER_TOPICS)
+    missing_topics = sorted(expected_topic_ids - set(topics_by_id))
+    extra_topics = sorted(set(topics_by_id) - expected_topic_ids)
+    if missing_topics:
+        errors.append(f"missing canonical letter topics: {missing_topics}")
+    if extra_topics:
+        errors.append(f"unexpected letter topics in the canonical pack: {extra_topics}")
+    for topic in letters.topics:
+        where = f"letter topic {topic.id}"
+        if topic.id.startswith("test_"):
+            errors.append(f"{where}: test_* ids are forbidden in canonical content")
+        expected = CANONICAL_LETTER_TOPICS.get(topic.id)
+        if expected is None:
+            continue
+        recipient, reply_message, delay = expected
+        if topic.recipient != recipient:
+            errors.append(f"{where}: expected recipient {recipient!r}, got {topic.recipient!r}")
+        if topic.reply_message != reply_message:
+            errors.append(f"{where}: expected reply {reply_message!r}, got {topic.reply_message!r}")
+        if topic.reply_delay_ticks != delay or topic.reply_delay_ticks < 1:
+            errors.append(f"{where}: expected reply delay {delay} ticks")
+        if topic.cost_ap != 1:
+            errors.append(f"{where}: expected a cost of one AP")
+        topic_reply = messages_by_id.get(reply_message)
+        if topic_reply is not None and topic_reply.sender != recipient:
+            errors.append(
+                f"{where}: reply sender {topic_reply.sender!r} does not match recipient {recipient!r}"
+            )
+        for suffix in ("name", "description"):
+            key = f"letter_topic.{topic.id}.{suffix}"
+            if key not in localization:
+                errors.append(f"{where}: missing localization key {key}")
+
+    actions_by_id = {action.id: action for action in actions.actions}
+    if len(actions_by_id) != len(actions.actions):
+        errors.append("action ids must be unique")
+    expected_action_ids = set(CANONICAL_ACTIONS)
+    missing_actions = sorted(expected_action_ids - set(actions_by_id))
+    extra_actions = sorted(set(actions_by_id) - expected_action_ids)
+    if missing_actions:
+        errors.append(f"missing canonical actions: {missing_actions}")
+    if extra_actions:
+        errors.append(f"unexpected actions in the canonical pack: {extra_actions}")
+    for action in actions.actions:
+        where = f"action {action.id}"
+        if action.id.startswith("test_"):
+            errors.append(f"{where}: test_* ids are forbidden in canonical content")
+        expected_action = CANONICAL_ACTIONS.get(action.id)
+        if expected_action is None:
+            continue
+        phase, fact_kind = expected_action
+        if action.phase != phase:
+            errors.append(f"{where}: expected phase {phase!r}, got {action.phase!r}")
+        if action.cost_ap != 1:
+            errors.append(f"{where}: expected a cost of one AP")
+        if len(action.effects) != 1:
+            errors.append(f"{where}: expected exactly one effect")
+            continue
+        effect = action.effects[0]
+        if not isinstance(effect, CreateFactEffectSpec) or effect.kind != fact_kind:
+            errors.append(f"{where}: expected a single create_fact {fact_kind!r} effect")
+        for suffix in ("name", "description"):
+            key = f"action.{action.id}.{suffix}"
+            if key not in localization:
+                errors.append(f"{where}: missing localization key {key}")
+
+    if errors:
+        raise ContentError(
+            "wave 0 information validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
 def _validate_parent_cycle(
     member_id: str,
     parents: Mapping[str, tuple[str | None, str | None]],
@@ -596,15 +1027,45 @@ def validate_dynasties(
 
     Only the succession law implemented by this increment is accepted. Every
     authored tree must be connected, acyclic and consistent with the campaign
-    start year.
+    start year. The exact Wave 0 roster shape is checked separately by
+    :func:`validate_wave0_roster` so mechanics fixtures may use a richer tree.
     """
     errors: list[str] = []
-    trait_ids = {trait.id for trait in traits.traits}
+    trait_by_id = {trait.id: trait for trait in traits.traits}
     laws_by_id = {law.id: law for law in laws.laws}
     all_character_ids: set[str] = set()
+    dynasties_by_id = {dynasty.id: dynasty for dynasty in families.dynasties}
+    gens_ids = set(dynasties_by_id)
+
+    if len(dynasties_by_id) != len(families.dynasties):
+        errors.append("dynasty ids must be unique")
+
+    for trait in traits.traits:
+        if trait.id in trait.conflicts:
+            errors.append(f"trait {trait.id!r} conflicts with itself")
+        for other_id in trait.conflicts:
+            other = trait_by_id.get(other_id)
+            if other is None:
+                errors.append(f"trait {trait.id!r}: unknown conflict {other_id!r}")
+            elif trait.id not in other.conflicts:
+                errors.append(f"trait {trait.id!r}: conflict with {other_id!r} is not symmetric")
+
+    for dynasty in families.dynasties:
+        for other_id in sorted(gens_ids - {dynasty.id}):
+            if other_id not in dynasty.relations:
+                errors.append(f"dynasty {dynasty.id}: missing relation with {other_id!r}")
+                continue
+            related = dynasties_by_id[other_id]
+            reverse = related.relations.get(dynasty.id)
+            if reverse != dynasty.relations[other_id]:
+                errors.append(f"dynasty {dynasty.id}: relation with {other_id!r} is not symmetric")
+        for other_id in sorted(set(dynasty.relations) - gens_ids):
+            errors.append(f"dynasty {dynasty.id}: unknown related gens {other_id!r}")
 
     for dynasty in families.dynasties:
         where = f"dynasty {dynasty.id}"
+        if dynasty.id not in gens_ids:
+            errors.append(f"{where}: unknown gens id")
         law = laws_by_id.get(dynasty.succession_law)
         if law is None:
             errors.append(f"{where}: unknown succession law {dynasty.succession_law!r}")
@@ -616,11 +1077,17 @@ def validate_dynasties(
             )
 
         member_ids = {member.id for member in dynasty.members}
+        members_by_id = {member.id: member for member in dynasty.members}
         for member_id in member_ids & all_character_ids:
             errors.append(f"{where}: character id {member_id!r} is reused across dynasties")
         all_character_ids.update(member_ids)
 
-        males = 0
+        heads = [member.id for member in dynasty.members if member.head_of_gens]
+        if len(heads) != 1:
+            errors.append(f"{where}: expected exactly one head of gens, got {len(heads)}")
+        elif members_by_id[heads[0]].sex != "male":
+            errors.append(f"{where}: head of gens {heads[0]!r} must be male")
+
         for member in dynasty.members:
             member_where = f"{where}, character {member.id}"
             if member.birth_year >= start_year:
@@ -628,60 +1095,107 @@ def validate_dynasties(
                     f"{member_where}: birth year {member.birth_year} must precede the "
                     f"campaign start {start_year}"
                 )
-            if member.sex == "male":
-                males += 1
+            if member.status is None:
+                errors.append(f"{member_where}: status is required")
+            else:
+                if member.status in ("wife", "daughter") and member.sex != "female":
+                    errors.append(f"{member_where}: status {member.status!r} requires a female")
+                if member.status in ("senator", "equestrian") and member.sex != "male":
+                    errors.append(f"{member_where}: status {member.status!r} requires a male")
+            if member.id == dynasty.start_character and member.sex != "male":
+                errors.append(f"{member_where}: start character must be male")
+
             for parent_name in ("father", "mother"):
                 parent_id = getattr(member, parent_name)
                 if parent_id is None:
                     continue
-                if parent_id not in member_ids:
+                parent = members_by_id.get(parent_id)
+                if parent is None:
                     errors.append(f"{member_where}: unknown {parent_name} {parent_id!r}")
-                elif parent_id == member.id:
-                    errors.append(f"{member_where}: cannot be their own parent")
+                else:
+                    expected_sex = "male" if parent_name == "father" else "female"
+                    if parent.sex != expected_sex:
+                        errors.append(f"{member_where}: {parent_name} must be {expected_sex}")
+                    if member.birth_year - parent.birth_year < 13:
+                        errors.append(f"{member_where}: {parent_name} was younger than 13 at birth")
+
             for trait_id in member.traits:
-                if trait_id not in trait_ids:
+                if trait_id not in trait_by_id:
                     errors.append(f"{member_where}: unknown trait {trait_id!r}")
+            for index, first in enumerate(member.traits):
+                for second in member.traits[index + 1 :]:
+                    first_trait = trait_by_id.get(first)
+                    if first_trait is not None and second in first_trait.conflicts:
+                        errors.append(
+                            f"{member_where}: conflicting traits {first!r} and {second!r}"
+                        )
+
+            spouse = members_by_id.get(member.spouse) if member.spouse else None
+            if member.spouse is not None:
+                if spouse is None:
+                    errors.append(f"{member_where}: unknown spouse {member.spouse!r}")
+                else:
+                    if spouse.spouse != member.id:
+                        errors.append(f"{member_where}: spouse link is not mutual")
+                    if spouse.sex == member.sex:
+                        errors.append(f"{member_where}: spouse must be of the opposite sex")
+
+            if member.natal_gens is not None:
+                if member.natal_gens not in gens_ids:
+                    errors.append(f"{member_where}: unknown natal gens {member.natal_gens!r}")
+                if member.natal_gens == dynasty.id:
+                    errors.append(f"{member_where}: natal gens must differ from the gens")
+            if member.status == "wife":
+                if member.natal_gens is None:
+                    errors.append(f"{member_where}: wife requires a natal gens")
+                if member.spouse is None:
+                    errors.append(f"{member_where}: wife requires a spouse")
+            elif member.natal_gens is not None and member.natal_gens != dynasty.id:
+                errors.append(f"{member_where}: only wives may have a foreign natal gens")
+
+            offices = list(member.former_offices)
+            if member.office is not None:
+                offices.append(member.office)
+            if len(set(offices)) != len(offices):
+                errors.append(f"{member_where}: an office is listed twice")
             if localization is not None:
                 key = f"character.{member.id}.name"
                 if key not in localization:
                     errors.append(f"missing localization key {key}")
+                if member.status is not None:
+                    status_key = f"character.status.{member.status}"
+                    if status_key not in localization:
+                        errors.append(f"missing localization key {status_key}")
                 for trait_id in member.traits:
-                    trait_key = f"trait.{trait_id}.name"
-                    if trait_key not in localization:
-                        errors.append(f"missing localization key {trait_key}")
-
-            if member.father is not None:
-                father = next(
-                    (item for item in dynasty.members if item.id == member.father),
-                    None,
-                )
-                if father is not None and father.sex != "male":
-                    errors.append(f"{member_where}: father must be male")
-            if member.mother is not None:
-                mother = next(
-                    (item for item in dynasty.members if item.id == member.mother),
-                    None,
-                )
-                if mother is not None and mother.sex != "female":
-                    errors.append(f"{member_where}: mother must be female")
-
-        if males == 0:
-            errors.append(f"{where}: dynasty has no male members under agnatic succession")
+                    for suffix in ("name", "description"):
+                        trait_key = f"trait.{trait_id}.{suffix}"
+                        if trait_key not in localization:
+                            errors.append(f"missing localization key {trait_key}")
+                for epithet_id in member.epithets:
+                    epithet_key = f"epithet.{epithet_id}.name"
+                    if epithet_key not in localization:
+                        errors.append(f"missing localization key {epithet_key}")
+                for office_id in offices:
+                    office_key = f"office.{office_id}"
+                    if office_key not in localization:
+                        errors.append(f"missing localization key {office_key}")
 
         parents = {member.id: (member.father, member.mother) for member in dynasty.members}
         for member in dynasty.members:
             _validate_parent_cycle(member.id, parents, dynasty_id=dynasty.id, errors=errors)
 
         if localization is not None:
-            key = f"gens.{dynasty.id}.name"
-            if key not in localization:
-                errors.append(f"missing localization key {key}")
+            for suffix in ("name", "description"):
+                key = f"gens.{dynasty.id}.{suffix}"
+                if key not in localization:
+                    errors.append(f"missing localization key {key}")
 
     if localization is not None:
         for trait in traits.traits:
-            key = f"trait.{trait.id}.name"
-            if key not in localization:
-                errors.append(f"missing localization key {key}")
+            for suffix in ("name", "description"):
+                key = f"trait.{trait.id}.{suffix}"
+                if key not in localization:
+                    errors.append(f"missing localization key {key}")
         for law in laws.laws:
             for suffix in ("name", "description"):
                 key = f"law.{law.id}.{suffix}"
@@ -691,6 +1205,52 @@ def validate_dynasties(
     if errors:
         raise ContentError(
             "dynasty validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def validate_wave0_roster(families: FamilyDocument) -> None:
+    """Raise :class:`ContentError` unless the canonical Wave 0 roster matches.
+
+    ADR-0020 requires seven gentes with 35 characters: three playable men, one
+    wife and one daughter per gens. Mechanics fixtures are validated by
+    :func:`validate_dynasties` instead and may use a different tree shape.
+    """
+    errors: list[str] = []
+    if len(families.dynasties) != 7:
+        errors.append(f"expected 7 gentes, got {len(families.dynasties)}")
+    total = sum(len(dynasty.members) for dynasty in families.dynasties)
+    if total != 35:
+        errors.append(f"expected 35 starting characters, got {total}")
+
+    for dynasty in families.dynasties:
+        where = f"dynasty {dynasty.id}"
+        if dynasty.id.startswith("test_"):
+            errors.append(f"{where}: test_* ids are forbidden in canonical content")
+        counts = {"senator": 0, "equestrian": 0, "wife": 0, "daughter": 0, "child": 0}
+        for member in dynasty.members:
+            if member.id.startswith("test_"):
+                errors.append(f"{where}: test_* character id {member.id!r} is forbidden")
+            if member.status is not None:
+                counts[member.status] += 1
+            if not 2 <= len(member.traits) <= 3:
+                errors.append(
+                    f"{where}: character {member.id!r} must have 2-3 starting traits, "
+                    f"got {len(member.traits)}"
+                )
+        if counts["senator"] + counts["equestrian"] != 3:
+            errors.append(
+                f"{where}: expected 3 playable men, got {counts['senator'] + counts['equestrian']}"
+            )
+        if counts["wife"] != 1:
+            errors.append(f"{where}: expected exactly one wife, got {counts['wife']}")
+        if counts["daughter"] != 1:
+            errors.append(f"{where}: expected exactly one daughter, got {counts['daughter']}")
+        if counts["child"] != 0:
+            errors.append(f"{where}: child status is not allowed in the starting roster")
+
+    if errors:
+        raise ContentError(
+            "wave 0 roster validation failed:\n" + "\n".join(f"- {error}" for error in errors)
         )
 
 

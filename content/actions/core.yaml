@@ -1,11 +1,35 @@
-# TODO(content): test-only actions. Replace with authored content.
+# Canonical Wave 0 actions. Each action costs one AP, records intent as a
+# single fact and deliberately has no other mechanical effect yet.
+# Source: docs/canon/passports/letters_actions_ui.md, section 5.
 format: 1
 actions:
+  - id: family_time
+    phase: personal
+    cost_ap: 1
+    effects:
+      - type: create_fact
+        kind: family_time_spent
   - id: consult_rumors
     phase: personal
     cost_ap: 1
     effects:
-      - type: queue_message
-        message_id: test_harvest_rumor
-        delay_ticks: 0
-        recipient: player
+      - type: create_fact
+        kind: rumors_consulted
+  - id: visit_archive
+    phase: personal
+    cost_ap: 1
+    effects:
+      - type: create_fact
+        kind: archive_visited
+  - id: public_sacrifice
+    phase: personal
+    cost_ap: 1
+    effects:
+      - type: create_fact
+        kind: public_sacrifice_made
+  - id: inspect_estate
+    phase: economy
+    cost_ap: 1
+    effects:
+      - type: create_fact
+        kind: estate_inspected

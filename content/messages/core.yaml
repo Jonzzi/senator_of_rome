@@ -1,83 +1,956 @@
-# TODO(content): test-only message definitions. Replace with authored content.
+# Canonical Wave 0 messages: 20 incoming, 10 replies, 2 system notices.
+# Source: docs/canon/passports/messages.md. Effects use only facts,
+# obligations and state changes supported by the current engine.
 format: 1
 messages:
-  - id: test_harvest_report
-    category: economic
-    channel: clientela
+  # --- Official (4) -----------------------------------------------------
+  - id: senate_summons
+    category: official
+    channel: public_life
     delivery: letter
-    sender: test_senator
-    urgency: 2
-    importance: 2
+    sender: senate_secretary
+    urgency: 4
+    importance: 3
     reliability: 3
     claim:
-      statement_key: message.test_harvest_report.text
+      statement_key: message.senate_summons.text
       truth: "true"
       secrecy: restricted
-      display: verbal
-      subjects:
-        - kind: province
-          id: ostia
+      display: exact
       data:
-        harvest: low
+        session: war_with_samnites
+      fact_kind: senate_session_called
+      fact_data:
+        session: war_with_samnites
     replies:
-      - id: thanks
+      - id: attend
         cost_ap: 0
         effects:
+          - type: create_fact
+            kind: senate_attendance_promised
           - type: create_obligation
-            kind: thank_test_senator
+            kind: attend_senate
+            due_in_ticks: 2
+      - id: send_excuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: senate_excuse
+          - type: create_obligation
+            kind: attend_senate
             due_in_ticks: 4
       - id: ignore
         cost_ap: 0
-  - id: test_harvest_rumor
-    category: rumor
+        effects:
+          - type: create_fact
+            kind: senate_absence
+
+  - id: law_notice
+    category: official
     channel: public_life
-    delivery: rumor
-    urgency: 1
-    importance: 1
-    reliability: 1
-    claim:
-      statement_key: message.test_harvest_rumor.text
-      truth: "false"
-      secrecy: public
-      display: verbal
-      subjects:
-        - kind: province
-          id: ostia
-    replies: []
-  - id: test_harvest_reply
-    category: personal
-    channel: amicitia
     delivery: letter
-    sender: test_senator
+    sender: senate_secretary
     urgency: 1
     importance: 2
     reliability: 3
     claim:
-      statement_key: message.test_harvest_reply.text
+      statement_key: message.law_notice.text
+      truth: "true"
+      secrecy: public
+      display: exact
+      data:
+        law: roads
+      fact_kind: law_passed
+      fact_data:
+        law: roads
+    replies:
+      - id: acknowledge
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: law_acknowledged
+      - id: protest
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: law_protest
+      - id: ignore
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: law_ignored
+
+  - id: office_appointment
+    category: official
+    channel: public_life
+    delivery: letter
+    sender: senate_secretary
+    urgency: 3
+    importance: 3
+    reliability: 3
+    claim:
+      statement_key: message.office_appointment.text
+      truth: "true"
+      secrecy: restricted
+      display: exact
+      data:
+        office: quaestor
+      fact_kind: office_appointment_made
+      fact_data:
+        office: quaestor
+    replies:
+      - id: accept
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: office_accepted
+          - type: create_obligation
+            kind: take_office
+            due_in_ticks: 2
+      - id: decline
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: office_declined
+      - id: ask_terms
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: office_terms_requested
+          - type: create_obligation
+            kind: take_office
+            due_in_ticks: 4
+
+  - id: election_report
+    category: official
+    channel: public_life
+    delivery: public
+    sender: senate_secretary
+    urgency: 1
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.election_report.text
+      truth: "true"
+      secrecy: public
+      display: exact
+      data:
+        election: consuls
+      fact_kind: election_held
+      fact_data:
+        election: consuls
+    replies:
+      - id: congratulate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: election_congratulation
+      - id: note
+        cost_ap: 0
+      - id: investigate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: election_investigation
+
+  # --- Administrative (2) ------------------------------------------------
+  - id: province_money_request
+    category: administrative
+    channel: clientela
+    delivery: letter
+    sender: provincial_governor
+    urgency: 3
+    importance: 3
+    reliability: 2
+    claim:
+      statement_key: message.province_money_request.text
+      truth: partial
+      secrecy: restricted
+      display: exact
+      data:
+        amount: 1000
+        province: latium
+      fact_kind: province_harvest_failed
+      fact_data:
+        province: latium
+        harvest: low
+    replies:
+      - id: send_money
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: province_money_sent
+          - type: create_obligation
+            kind: send_province_money
+            due_in_ticks: 2
+      - id: send_investigator
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: province_investigation
+          - type: create_obligation
+            kind: investigate_province
+            due_in_ticks: 3
+      - id: refuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: province_money_refused
+
+  - id: colleague_denunciation
+    category: administrative
+    channel: amicitia
+    delivery: letter
+    sender: political_ally
+    urgency: 2
+    importance: 2
+    reliability: 1
+    claim:
+      statement_key: message.colleague_denunciation.text
+      truth: partial
+      secrecy: secret
+      display: hidden
+      data:
+        amount: 700
+        province: latium
+      fact_kind: province_funds_missing
+      fact_data:
+        amount: 700
+    replies:
+      - id: investigate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: denunciation_investigation
+          - type: create_obligation
+            kind: investigate_denunciation
+            due_in_ticks: 3
+      - id: confront
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: denunciation_confrontation
+      - id: bury
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: denunciation_buried
+
+  # --- Military (2) ------------------------------------------------------
+  - id: battle_victory_report
+    category: military
+    channel: clientela
+    delivery: letter
+    sender: legion_legate
+    urgency: 2
+    importance: 3
+    reliability: 2
+    claim:
+      statement_key: message.battle_victory_report.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+      data:
+        enemy: samnites
+      fact_kind: battle_won
+      fact_data:
+        enemy: samnites
+        losses: 1200
+    replies:
+      - id: request_triumph
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: triumph_requested
+          - type: create_obligation
+            kind: reward_legion
+            due_in_ticks: 4
+      - id: reward_legion
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: legion_rewarded
+          - type: create_obligation
+            kind: reward_legion
+            due_in_ticks: 2
+      - id: demand_report
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: victory_report_requested
+
+  - id: battle_defeat_report
+    category: military
+    channel: clientela
+    delivery: letter
+    sender: legion_legate
+    urgency: 4
+    importance: 3
+    reliability: 2
+    claim:
+      statement_key: message.battle_defeat_report.text
+      truth: partial
+      secrecy: secret
+      display: verbal
+      data:
+        enemy: samnites
+      fact_kind: battle_lost
+      fact_data:
+        enemy: samnites
+        losses: 3000
+    replies:
+      - id: send_reinforcements
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: reinforcements_promised
+          - type: create_obligation
+            kind: send_reinforcements
+            due_in_ticks: 2
+      - id: order_retreat
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: retreat_ordered
+      - id: demand_explanation
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: defeat_explanation_requested
+          - type: create_obligation
+            kind: explain_defeat
+            due_in_ticks: 3
+
+  # --- Personal (4) ------------------------------------------------------
+  - id: wife_request
+    category: personal
+    channel: familia
+    delivery: letter
+    sender: wife
+    urgency: 1
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.wife_request.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+    replies:
+      - id: come_home
+        cost_ap: 1
+        effects:
+          - type: create_fact
+            kind: family_visit
+      - id: send_gift
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: gift_sent
+      - id: refuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: family_refusal
+
+  - id: friend_debt_plea
+    category: personal
+    channel: amicitia
+    delivery: letter
+    sender: friend
+    urgency: 3
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.friend_debt_plea.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+      data:
+        amount: 1500
+      fact_kind: friend_in_debt
+      fact_data:
+        amount: 1500
+    replies:
+      - id: lend_full
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: loan_given
+          - type: create_obligation
+            kind: pay_friend_debt
+            due_in_ticks: 2
+      - id: lend_partial
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: partial_loan
+          - type: create_obligation
+            kind: pay_friend_debt
+            due_in_ticks: 2
+      - id: refuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: friend_debt_refused
+
+  - id: marriage_proposal
+    category: personal
+    channel: kin
+    delivery: letter
+    sender: family_kinsman
+    urgency: 1
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.marriage_proposal.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+      data:
+        groom: candidate
+      fact_kind: marriage_offer_made
+      fact_data:
+        groom: candidate
+    replies:
+      - id: consider
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: marriage_considered
+          - type: create_obligation
+            kind: marriage_negotiation
+            due_in_ticks: 4
+      - id: ask_terms
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: marriage_terms_requested
+      - id: refuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: marriage_refused
+
+  - id: condolence_letter
+    category: personal
+    channel: kin
+    delivery: letter
+    sender: family_kinsman
+    urgency: 1
+    importance: 1
+    reliability: 3
+    claim:
+      statement_key: message.condolence_letter.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+    replies:
+      - id: thank
+        cost_ap: 0
+        effects:
+          - type: create_obligation
+            kind: thank_condolence
+            due_in_ticks: 4
+      - id: invite
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: condolence_invitation
+      - id: ignore
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: condolence_ignored
+
+  # --- Economic (2) ------------------------------------------------------
+  - id: steward_report
+    category: economic
+    channel: clientela
+    delivery: letter
+    sender: estate_steward
+    urgency: 1
+    importance: 2
+    reliability: 2
+    claim:
+      statement_key: message.steward_report.text
+      truth: partial
+      secrecy: restricted
+      display: exact
+      data:
+        amount: 3000
+      fact_kind: harvest_sold
+      fact_data:
+        revenue: 3000
+        province: latium
+    replies:
+      - id: praise
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: steward_praised
+      - id: audit
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: estate_audit_ordered
+          - type: create_obligation
+            kind: estate_audit
+            due_in_ticks: 3
+      - id: demand_details
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: steward_details_requested
+
+  - id: debt_report
+    category: economic
+    channel: clientela
+    delivery: letter
+    sender: creditor
+    urgency: 3
+    importance: 3
+    reliability: 3
+    claim:
+      statement_key: message.debt_report.text
+      truth: "true"
+      secrecy: secret
+      display: exact
+      data:
+        amount: 2000
+      fact_kind: debt_due
+      fact_data:
+        amount: 2000
+    replies:
+      - id: pay
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: debt_paid
+      - id: renegotiate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: debt_negotiation_started
+          - type: create_obligation
+            kind: debt_negotiation
+            due_in_ticks: 2
+      - id: default
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: debt_default
+
+  # --- Religious (1) -----------------------------------------------------
+  - id: omen_report
+    category: religious
+    channel: public_life
+    delivery: letter
+    sender: priest_college
+    urgency: 2
+    importance: 2
+    reliability: 1
+    claim:
+      statement_key: message.omen_report.text
+      truth: unknown
+      secrecy: public
+      display: verbal
+      data:
+        omen: birds
+      fact_kind: omen_seen
+      fact_data:
+        omen: birds
+    replies:
+      - id: consult_augur
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: augur_consulted
+          - type: create_obligation
+            kind: public_sacrifice
+            due_in_ticks: 2
+      - id: sacrifice_now
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: public_sacrifice_made
+      - id: dismiss
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: omen_dismissed
+
+  # --- Political (2) -----------------------------------------------------
+  - id: law_support_request
+    category: political
+    channel: amicitia
+    delivery: letter
+    sender: political_ally
+    urgency: 2
+    importance: 3
+    reliability: 2
+    claim:
+      statement_key: message.law_support_request.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+      data:
+        law: roads
+      fact_kind: law_debate_scheduled
+      fact_data:
+        law: roads
+    replies:
+      - id: support
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: law_bargain
+          - type: create_obligation
+            kind: support_law
+            due_in_ticks: 4
+      - id: negotiate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: law_terms_requested
+      - id: refuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: law_support_refused
+
+  - id: political_threat
+    category: political
+    channel: amicitia
+    delivery: letter
+    sender: political_rival
+    urgency: 3
+    importance: 3
+    reliability: 2
+    claim:
+      statement_key: message.political_threat.text
+      truth: partial
+      secrecy: secret
+      display: hidden
+      data:
+        law: roads
+      fact_kind: political_threat_issued
+      fact_data:
+        law: roads
+    replies:
+      - id: defy
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: threat_defied
+      - id: yield
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: threat_yielded
+          - type: create_obligation
+            kind: support_law
+            due_in_ticks: 2
+      - id: negotiate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: mediation_sought
+          - type: create_obligation
+            kind: threat_negotiation
+            due_in_ticks: 3
+
+  # --- External (1) ------------------------------------------------------
+  - id: ally_plea
+    category: external
+    channel: amicitia
+    delivery: letter
+    sender: foreign_envoy
+    urgency: 3
+    importance: 3
+    reliability: 2
+    claim:
+      statement_key: message.ally_plea.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+      data:
+        people: samnites
+      fact_kind: ally_under_attack
+      fact_data:
+        people: samnites
+    replies:
+      - id: send_help
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: ally_help_promised
+          - type: create_obligation
+            kind: send_ally_help
+            due_in_ticks: 4
+      - id: delay
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: ally_delayed
+      - id: refuse
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: ally_refused
+
+  # --- Rumor (1) ---------------------------------------------------------
+  - id: scandal_rumor
+    category: rumor
+    channel: public_life
+    delivery: rumor
+    sender: rumor_monger
+    urgency: 1
+    importance: 2
+    reliability: 1
+    claim:
+      statement_key: message.scandal_rumor.text
+      truth: "false"
+      secrecy: public
+      display: verbal
+      data:
+        meeting: kinsman
+      fact_kind: wife_private_meeting
+      fact_data:
+        meeting: kinsman
+    replies:
+      - id: deny
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: scandal_denied
+      - id: investigate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: scandal_investigation_started
+          - type: create_obligation
+            kind: scandal_investigation
+            due_in_ticks: 3
+      - id: ignore
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: scandal_ignored
+
+  # --- Urgent (1) --------------------------------------------------------
+  - id: slave_revolt
+    category: urgent
+    channel: clientela
+    delivery: personal
+    sender: estate_steward
+    urgency: 4
+    importance: 3
+    reliability: 3
+    claim:
+      statement_key: message.slave_revolt.text
+      truth: "true"
+      secrecy: restricted
+      display: exact
+      data:
+        province: latium
+      fact_kind: slaves_revolted
+      fact_data:
+        province: latium
+    replies:
+      - id: suppress
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: revolt_suppression_ordered
+          - type: create_obligation
+            kind: suppress_revolt
+            due_in_ticks: 1
+      - id: negotiate
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: revolt_negotiation
+      - id: ignore
+        cost_ap: 0
+        effects:
+          - type: create_fact
+            kind: revolt_ignored
+
+  # --- Reply letters (10) ------------------------------------------------
+  - id: reply_from_wife
+    category: personal
+    channel: familia
+    delivery: letter
+    sender: wife
+    urgency: 1
+    importance: 1
+    reliability: 3
+    claim:
+      statement_key: message.reply_from_wife.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_from_son
+    category: personal
+    channel: familia
+    delivery: letter
+    sender: son
+    urgency: 1
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.reply_from_son.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_from_friend
+    category: personal
+    channel: amicitia
+    delivery: letter
+    sender: friend
+    urgency: 1
+    importance: 1
+    reliability: 2
+    claim:
+      statement_key: message.reply_from_friend.text
       truth: partial
       secrecy: restricted
       display: verbal
     replies: []
+
+  - id: reply_from_client
+    category: administrative
+    channel: clientela
+    delivery: letter
+    sender: client
+    urgency: 1
+    importance: 1
+    reliability: 2
+    claim:
+      statement_key: message.reply_from_client.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_from_senator
+    category: political
+    channel: amicitia
+    delivery: letter
+    sender: senator
+    urgency: 1
+    importance: 2
+    reliability: 1
+    claim:
+      statement_key: message.reply_from_senator.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_from_governor
+    category: administrative
+    channel: clientela
+    delivery: letter
+    sender: provincial_governor
+    urgency: 1
+    importance: 2
+    reliability: 2
+    claim:
+      statement_key: message.reply_from_governor.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_about_harvest
+    category: economic
+    channel: clientela
+    delivery: letter
+    sender: estate_steward
+    urgency: 1
+    importance: 2
+    reliability: 2
+    claim:
+      statement_key: message.reply_about_harvest.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_about_senate
+    category: political
+    channel: amicitia
+    delivery: letter
+    sender: senator
+    urgency: 1
+    importance: 2
+    reliability: 1
+    claim:
+      statement_key: message.reply_about_senate.text
+      truth: partial
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  - id: reply_about_loan
+    category: economic
+    channel: amicitia
+    delivery: letter
+    sender: creditor
+    urgency: 2
+    importance: 2
+    reliability: 3
+    claim:
+      statement_key: message.reply_about_loan.text
+      truth: "true"
+      secrecy: secret
+      display: verbal
+    replies: []
+
+  - id: reply_about_marriage
+    category: personal
+    channel: kin
+    delivery: letter
+    sender: family_kinsman
+    urgency: 1
+    importance: 2
+    reliability: 2
+    claim:
+      statement_key: message.reply_about_marriage.text
+      truth: "true"
+      secrecy: restricted
+      display: verbal
+    replies: []
+
+  # --- System notices (2) ------------------------------------------------
   - id: kin_death_notice
     category: personal
     channel: familia
     delivery: letter
-    urgency: 2
+    sender: estate_steward
+    urgency: 3
     importance: 3
-    reliability: 3
+    reliability: 2
     claim:
       statement_key: message.kin_death_notice.text
       truth: "true"
       secrecy: restricted
-      display: exact
+      display: verbal
     replies: []
+
   - id: rivalry_notice
     category: personal
     channel: familia
     delivery: letter
-    urgency: 1
-    importance: 2
-    reliability: 2
+    sender: estate_steward
+    urgency: 2
+    importance: 3
+    reliability: 1
     claim:
       statement_key: message.rivalry_notice.text
       truth: partial

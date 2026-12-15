@@ -1,136 +1,775 @@
-# TODO(content): test-only dynasties. Replace with authored families.
+# Canonical Wave 0 gentes and starting roster (docs/canon/passports/).
 # Birth years use the campaign convention: negative = BC, no year zero.
+# Names, descriptions and epithets live only in content/localization/ru.yaml.
 format: 1
 dynasties:
-  - id: test_gens_valeria
+  - id: gens_claudia
     succession_law: agnatic_primogeniture
-    start_character: test_char_manius
+    social_class: patrician
+    start_character: char_appius_claudius_caecus
+    reputation:
+      plebs: -30
+      senate: 40
+      army: 10
+      priests: 15
+    relations:
+      gens_cornelia: 10
+      gens_fabia: -40
+      gens_valeria: -30
+      gens_aemilia: 15
+      gens_licinia: -35
+      gens_marcia: -30
     members:
-      - id: test_char_valerius_pater
-        birth_year: -370
+      - id: char_appius_claudius_caecus
+        birth_year: -350
         sex: male
-        traits: [test_trait_proud]
-        personality:
-          ambition: 40
-          loyalty: 55
-          bond: 70
-      - id: test_char_manius
-        birth_year: -340
-        father: test_char_valerius_pater
-        sex: male
-        traits: [test_trait_cautious]
-        personality:
-          ambition: 60
-          loyalty: 50
-          bond: 60
-      - id: test_char_servius
-        birth_year: -338
-        father: test_char_valerius_pater
-        sex: male
-        traits: [test_trait_loyal]
-        personality:
-          ambition: 30
-          loyalty: 80
-          bond: 55
-      - id: test_char_lucius
-        birth_year: -336
-        father: test_char_valerius_pater
-        sex: male
-        traits: [test_trait_ambitious]
+        status: senator
+        head_of_gens: true
+        spouse: char_fabia_claudia
+        former_offices: [censor]
+        epithets: [builder, proud, stubborn]
+        attributes:
+          virtus: 2
+          prudentia: 4
+          gratia: 4
+          astutia: 3
+          fama: 50
+          pietas: 65
+        traits: [wise, proud, cunning]
         personality:
           ambition: 85
-          loyalty: 30
-          bond: 40
-      - id: test_char_marcus
-        birth_year: -316
-        father: test_char_manius
-        sex: male
-        traits: [test_trait_proud]
-        personality:
-          ambition: 65
           loyalty: 55
-          bond: 65
-      - id: test_char_gaius
-        birth_year: -312
-        father: test_char_manius
+          bond: 60
+      - id: char_publius_claudius
+        birth_year: -332
         sex: male
-        traits: []
-        personality:
-          ambition: 45
-          loyalty: 60
-          bond: 70
-      - id: test_char_quintus
-        birth_year: -310
-        father: test_char_lucius
-        sex: male
-        traits: [test_trait_ambitious]
+        status: senator
+        father: char_appius_claudius_caecus
+        mother: char_fabia_claudia
+        epithets: [ambitious, cunning]
+        attributes:
+          virtus: 3
+          prudentia: 2
+          gratia: 3
+          astutia: 2
+          fama: 50
+          pietas: 50
+        traits: [cunning, proud]
         personality:
           ambition: 75
-          loyalty: 40
-          bond: 45
-  - id: test_gens_cornelia
-    succession_law: agnatic_primogeniture
-    start_character: test_char_aulus
-    members:
-      - id: test_char_cornelius_pater
-        birth_year: -375
+          loyalty: 50
+          bond: 55
+      - id: char_gaius_claudius
+        birth_year: -325
         sex: male
-        traits: [test_trait_loyal]
-        personality:
-          ambition: 35
-          loyalty: 70
-          bond: 60
-      - id: test_char_aulus
-        birth_year: -345
-        father: test_char_cornelius_pater
-        sex: male
-        traits: [test_trait_cautious]
+        status: equestrian
+        father: char_appius_claudius_caecus
+        mother: char_fabia_claudia
+        epithets: [young, inexperienced, energetic]
+        attributes:
+          virtus: 2
+          prudentia: 2
+          gratia: 2
+          astutia: 1
+          fama: 40
+          pietas: 45
+        traits: [energetic, cheerful]
         personality:
           ambition: 55
           loyalty: 60
-          bond: 55
-      - id: test_char_gnaeus
-        birth_year: -342
-        father: test_char_cornelius_pater
-        sex: male
-        traits: [test_trait_proud]
-        personality:
-          ambition: 50
-          loyalty: 50
-          bond: 60
-      - id: test_char_servilia
-        birth_year: -320
-        father: test_char_aulus
+          bond: 65
+      - id: char_fabia_claudia
+        birth_year: -350
         sex: female
-        traits: []
+        status: wife
+        spouse: char_appius_claudius_caecus
+        natal_gens: gens_fabia
+        attributes:
+          virtus: 1
+          prudentia: 3
+          gratia: 4
+          astutia: 3
+          fama: 65
+          pietas: 60
+        traits: [proud, wise]
+        personality:
+          ambition: 55
+          loyalty: 60
+          bond: 75
+      - id: char_claudia_minor
+        birth_year: -318
+        sex: female
+        status: daughter
+        father: char_appius_claudius_caecus
+        mother: char_fabia_claudia
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 3
+          astutia: 2
+          fama: 50
+          pietas: 55
+        traits: [cheerful, obedient]
         personality:
           ambition: 40
-          loyalty: 70
-          bond: 80
-      - id: test_char_decimus
-        birth_year: -318
-        father: test_char_aulus
+          loyalty: 65
+          bond: 70
+  - id: gens_cornelia
+    succession_law: agnatic_primogeniture
+    social_class: patrician
+    start_character: char_lucius_cornelius_scipio_barbatus
+    reputation:
+      plebs: 0
+      senate: 30
+      army: 35
+      priests: 5
+    relations:
+      gens_claudia: 10
+      gens_fabia: -5
+      gens_valeria: 15
+      gens_aemilia: 25
+      gens_licinia: -10
+      gens_marcia: -5
+    members:
+      - id: char_lucius_cornelius_scipio_barbatus
+        birth_year: -345
         sex: male
-        traits: [test_trait_ambitious]
+        status: senator
+        head_of_gens: true
+        spouse: char_aemilia_cornelia
+        epithets: [warrior, honest, debtor]
+        attributes:
+          virtus: 4
+          prudentia: 2
+          gratia: 3
+          astutia: 2
+          fama: 65
+          pietas: 55
+        traits: [brave, honest]
         personality:
           ambition: 70
-          loyalty: 45
-          bond: 55
-      - id: test_char_tiberius
-        birth_year: -314
-        father: test_char_aulus
+          loyalty: 60
+          bond: 60
+      - id: char_gnaeus_cornelius
+        birth_year: -335
         sex: male
-        traits: []
+        status: senator
+        epithets: [cautious, calculating]
+        attributes:
+          virtus: 3
+          prudentia: 3
+          gratia: 2
+          astutia: 2
+          fama: 55
+          pietas: 55
+        traits: [thoughtful, cunning]
         personality:
           ambition: 45
           loyalty: 65
-          bond: 75
-      - id: test_char_publius
-        birth_year: -310
-        father: test_char_gnaeus
+          bond: 55
+      - id: char_publius_cornelius
+        birth_year: -322
         sex: male
-        traits: [test_trait_cautious]
+        status: equestrian
+        father: char_lucius_cornelius_scipio_barbatus
+        mother: char_aemilia_cornelia
+        epithets: [young, hot_blooded, inexperienced]
+        attributes:
+          virtus: 2
+          prudentia: 2
+          gratia: 1
+          astutia: 1
+          fama: 40
+          pietas: 45
+        traits: [brave, rebellious]
+        personality:
+          ambition: 60
+          loyalty: 50
+          bond: 65
+      - id: char_aemilia_cornelia
+        birth_year: -340
+        sex: female
+        status: wife
+        spouse: char_lucius_cornelius_scipio_barbatus
+        natal_gens: gens_aemilia
+        attributes:
+          virtus: 1
+          prudentia: 3
+          gratia: 3
+          astutia: 2
+          fama: 60
+          pietas: 70
+        traits: [pious, thoughtful]
+        personality:
+          ambition: 35
+          loyalty: 70
+          bond: 75
+      - id: char_cornelia
+        birth_year: -317
+        sex: female
+        status: daughter
+        father: char_lucius_cornelius_scipio_barbatus
+        mother: char_aemilia_cornelia
+        attributes:
+          virtus: 1
+          prudentia: 3
+          gratia: 2
+          astutia: 2
+          fama: 55
+          pietas: 60
+        traits: [quiet, wise]
+        personality:
+          ambition: 30
+          loyalty: 75
+          bond: 70
+  - id: gens_fabia
+    succession_law: agnatic_primogeniture
+    social_class: patrician
+    start_character: char_quintus_fabius_maximus_rullianus
+    reputation:
+      plebs: 35
+      senate: 10
+      army: 25
+      priests: 30
+    relations:
+      gens_claudia: -40
+      gens_cornelia: -5
+      gens_valeria: 25
+      gens_aemilia: -10
+      gens_licinia: 30
+      gens_marcia: 25
+    members:
+      - id: char_quintus_fabius_maximus_rullianus
+        birth_year: -355
+        sex: male
+        status: senator
+        head_of_gens: true
+        spouse: char_valeria_fabia
+        former_offices: [consul]
+        epithets: [wise, cautious, respected]
+        attributes:
+          virtus: 4
+          prudentia: 3
+          gratia: 3
+          astutia: 2
+          fama: 75
+          pietas: 70
+        traits: [wise, thoughtful, pious]
+        personality:
+          ambition: 60
+          loyalty: 70
+          bond: 70
+      - id: char_marcus_fabius
+        birth_year: -338
+        sex: male
+        status: senator
+        father: char_quintus_fabius_maximus_rullianus
+        mother: char_valeria_fabia
+        epithets: [cunning, populist]
+        attributes:
+          virtus: 3
+          prudentia: 2
+          gratia: 2
+          astutia: 3
+          fama: 55
+          pietas: 55
+        traits: [cunning, eloquent]
+        personality:
+          ambition: 65
+          loyalty: 55
+          bond: 60
+      - id: char_gaius_fabius
+        birth_year: -328
+        sex: male
+        status: equestrian
+        father: char_quintus_fabius_maximus_rullianus
+        mother: char_valeria_fabia
+        epithets: [young, pious]
+        attributes:
+          virtus: 2
+          prudentia: 2
+          gratia: 1
+          astutia: 1
+          fama: 45
+          pietas: 75
+        traits: [pious, quiet]
         personality:
           ambition: 40
-          loyalty: 75
+          loyalty: 65
+          bond: 70
+      - id: char_valeria_fabia
+        birth_year: -355
+        sex: female
+        status: wife
+        spouse: char_quintus_fabius_maximus_rullianus
+        natal_gens: gens_valeria
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 4
+          astutia: 2
+          fama: 70
+          pietas: 75
+        traits: [pious, proud]
+        personality:
+          ambition: 45
+          loyalty: 65
+          bond: 80
+      - id: char_fabia
+        birth_year: -320
+        sex: female
+        status: daughter
+        father: char_quintus_fabius_maximus_rullianus
+        mother: char_valeria_fabia
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 3
+          astutia: 3
+          fama: 55
+          pietas: 50
+        traits: [cheerful, cunning]
+        personality:
+          ambition: 50
+          loyalty: 55
+          bond: 65
+  - id: gens_valeria
+    succession_law: agnatic_primogeniture
+    social_class: patrician
+    start_character: char_lucius_valerius
+    reputation:
+      plebs: 30
+      senate: 15
+      army: 20
+      priests: 10
+    relations:
+      gens_claudia: -30
+      gens_cornelia: 15
+      gens_fabia: 25
+      gens_aemilia: 10
+      gens_licinia: 20
+      gens_marcia: 15
+    members:
+      - id: char_marcus_valerius_corvus
+        birth_year: -371
+        sex: male
+        status: senator
+        spouse: char_cornelia_valeria
+        office: consul
+        epithets: [legend, wise, old]
+        attributes:
+          virtus: 3
+          prudentia: 4
+          gratia: 3
+          astutia: 3
+          fama: 85
+          pietas: 65
+        traits: [wise, brave]
+        personality:
+          ambition: 55
+          loyalty: 70
+          bond: 75
+      - id: char_lucius_valerius
+        birth_year: -340
+        sex: male
+        status: senator
+        head_of_gens: true
+        father: char_marcus_valerius_corvus
+        mother: char_cornelia_valeria
+        epithets: [diplomat, cautious]
+        attributes:
+          virtus: 2
+          prudentia: 3
+          gratia: 3
+          astutia: 2
+          fama: 65
+          pietas: 60
+        traits: [eloquent, thoughtful]
+        personality:
+          ambition: 50
+          loyalty: 65
+          bond: 70
+      - id: char_publius_valerius
+        birth_year: -330
+        sex: male
+        status: equestrian
+        father: char_marcus_valerius_corvus
+        mother: char_cornelia_valeria
+        epithets: [young, energetic]
+        attributes:
+          virtus: 3
+          prudentia: 2
+          gratia: 2
+          astutia: 1
+          fama: 50
+          pietas: 50
+        traits: [energetic, brave]
+        personality:
+          ambition: 60
+          loyalty: 55
+          bond: 65
+      - id: char_cornelia_valeria
+        birth_year: -355
+        sex: female
+        status: wife
+        spouse: char_marcus_valerius_corvus
+        natal_gens: gens_cornelia
+        attributes:
+          virtus: 1
+          prudentia: 3
+          gratia: 3
+          astutia: 3
+          fama: 70
+          pietas: 65
+        traits: [wise, proud]
+        personality:
+          ambition: 40
+          loyalty: 70
+          bond: 75
+      - id: char_valeria
+        birth_year: -322
+        sex: female
+        status: daughter
+        father: char_marcus_valerius_corvus
+        mother: char_cornelia_valeria
+        attributes:
+          virtus: 2
+          prudentia: 2
+          gratia: 3
+          astutia: 2
+          fama: 60
+          pietas: 55
+        traits: [cheerful, brave]
+        personality:
+          ambition: 45
+          loyalty: 60
+          bond: 70
+  - id: gens_aemilia
+    succession_law: agnatic_primogeniture
+    social_class: patrician
+    start_character: char_lucius_aemilius
+    reputation:
+      plebs: 5
+      senate: 25
+      army: 0
+      priests: 5
+    relations:
+      gens_claudia: 15
+      gens_cornelia: 25
+      gens_fabia: -10
+      gens_valeria: 10
+      gens_licinia: 5
+      gens_marcia: 5
+    members:
+      - id: char_lucius_aemilius
+        birth_year: -348
+        sex: male
+        status: senator
+        head_of_gens: true
+        spouse: char_marcia_aemilia
+        epithets: [rich, calculating, cautious]
+        attributes:
+          virtus: 1
+          prudentia: 4
+          gratia: 3
+          astutia: 3
+          fama: 60
+          pietas: 55
+        traits: [cunning, thoughtful]
+        personality:
+          ambition: 65
+          loyalty: 50
+          bond: 55
+      - id: char_marcus_aemilius
+        birth_year: -335
+        sex: male
+        status: senator
+        epithets: [dealer, cunning]
+        attributes:
+          virtus: 2
+          prudentia: 3
+          gratia: 2
+          astutia: 3
+          fama: 50
+          pietas: 50
+        traits: [cunning, greedy]
+        personality:
+          ambition: 70
+          loyalty: 45
           bond: 50
+      - id: char_gaius_aemilius
+        birth_year: -325
+        sex: male
+        status: equestrian
+        father: char_lucius_aemilius
+        mother: char_marcia_aemilia
+        epithets: [young, greedy]
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 1
+          astutia: 2
+          fama: 40
+          pietas: 45
+        traits: [greedy, quiet]
+        personality:
+          ambition: 60
+          loyalty: 55
+          bond: 60
+      - id: char_marcia_aemilia
+        birth_year: -343
+        sex: female
+        status: wife
+        spouse: char_lucius_aemilius
+        natal_gens: gens_marcia
+        attributes:
+          virtus: 1
+          prudentia: 3
+          gratia: 3
+          astutia: 3
+          fama: 60
+          pietas: 55
+        traits: [thoughtful, greedy]
+        personality:
+          ambition: 55
+          loyalty: 50
+          bond: 65
+      - id: char_aemilia
+        birth_year: -317
+        sex: female
+        status: daughter
+        father: char_lucius_aemilius
+        mother: char_marcia_aemilia
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 2
+          astutia: 2
+          fama: 50
+          pietas: 60
+        traits: [quiet, obedient]
+        personality:
+          ambition: 30
+          loyalty: 70
+          bond: 70
+  - id: gens_licinia
+    succession_law: agnatic_primogeniture
+    social_class: plebeian
+    start_character: char_gaius_licinius_stolo_minor
+    reputation:
+      plebs: 35
+      senate: -25
+      army: 5
+      priests: -5
+    relations:
+      gens_claudia: -35
+      gens_cornelia: -10
+      gens_fabia: 30
+      gens_valeria: 20
+      gens_aemilia: 5
+      gens_marcia: 25
+    members:
+      - id: char_gaius_licinius_stolo_minor
+        birth_year: -355
+        sex: male
+        status: senator
+        head_of_gens: true
+        spouse: char_marcia_licinia
+        former_offices: [tribunus_plebis]
+        epithets: [populist, headstrong, legend]
+        attributes:
+          virtus: 2
+          prudentia: 3
+          gratia: 3
+          astutia: 4
+          fama: 70
+          pietas: 55
+        traits: [eloquent, proud, cunning]
+        personality:
+          ambition: 70
+          loyalty: 60
+          bond: 65
+      - id: char_publius_licinius
+        birth_year: -335
+        sex: male
+        status: senator
+        father: char_gaius_licinius_stolo_minor
+        mother: char_marcia_licinia
+        office: tribunus_plebis
+        epithets: [agitator, cunning]
+        attributes:
+          virtus: 2
+          prudentia: 2
+          gratia: 2
+          astutia: 3
+          fama: 55
+          pietas: 50
+        traits: [eloquent, cunning, rebellious]
+        personality:
+          ambition: 65
+          loyalty: 55
+          bond: 60
+      - id: char_marcus_licinius
+        birth_year: -328
+        sex: male
+        status: equestrian
+        father: char_gaius_licinius_stolo_minor
+        mother: char_marcia_licinia
+        epithets: [young, ambitious]
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 1
+          astutia: 2
+          fama: 40
+          pietas: 45
+        traits: [energetic, cunning]
+        personality:
+          ambition: 65
+          loyalty: 50
+          bond: 60
+      - id: char_marcia_licinia
+        birth_year: -352
+        sex: female
+        status: wife
+        spouse: char_gaius_licinius_stolo_minor
+        natal_gens: gens_marcia
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 4
+          astutia: 3
+          fama: 65
+          pietas: 60
+        traits: [proud, eloquent]
+        personality:
+          ambition: 50
+          loyalty: 60
+          bond: 75
+      - id: char_licinia
+        birth_year: -319
+        sex: female
+        status: daughter
+        father: char_gaius_licinius_stolo_minor
+        mother: char_marcia_licinia
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 3
+          astutia: 2
+          fama: 55
+          pietas: 50
+        traits: [cunning, cheerful]
+        personality:
+          ambition: 45
+          loyalty: 55
+          bond: 65
+  - id: gens_marcia
+    succession_law: agnatic_primogeniture
+    social_class: plebeian
+    start_character: char_gaius_marcius_rutilus_censorinus
+    reputation:
+      plebs: 30
+      senate: 5
+      army: 10
+      priests: 10
+    relations:
+      gens_claudia: -30
+      gens_cornelia: -5
+      gens_fabia: 25
+      gens_valeria: 15
+      gens_aemilia: 5
+      gens_licinia: 25
+    members:
+      - id: char_gaius_marcius_rutilus_censorinus
+        birth_year: -350
+        sex: male
+        status: senator
+        head_of_gens: true
+        spouse: char_licinia_marcia
+        former_offices: [consul]
+        epithets: [worthy, respected]
+        attributes:
+          virtus: 2
+          prudentia: 4
+          gratia: 3
+          astutia: 2
+          fama: 70
+          pietas: 65
+        traits: [honest, wise, pious]
+        personality:
+          ambition: 55
+          loyalty: 65
+          bond: 70
+      - id: char_lucius_marcius
+        birth_year: -338
+        sex: male
+        status: senator
+        epithets: [cautious, calculating]
+        attributes:
+          virtus: 2
+          prudentia: 3
+          gratia: 2
+          astutia: 3
+          fama: 55
+          pietas: 55
+        traits: [thoughtful, cunning]
+        personality:
+          ambition: 50
+          loyalty: 60
+          bond: 60
+      - id: char_quintus_marcius
+        birth_year: -325
+        sex: male
+        status: equestrian
+        father: char_gaius_marcius_rutilus_censorinus
+        mother: char_licinia_marcia
+        epithets: [young, modest]
+        attributes:
+          virtus: 2
+          prudentia: 2
+          gratia: 1
+          astutia: 1
+          fama: 45
+          pietas: 55
+        traits: [quiet, obedient]
+        personality:
+          ambition: 45
+          loyalty: 65
+          bond: 70
+      - id: char_licinia_marcia
+        birth_year: -345
+        sex: female
+        status: wife
+        spouse: char_gaius_marcius_rutilus_censorinus
+        natal_gens: gens_licinia
+        attributes:
+          virtus: 1
+          prudentia: 3
+          gratia: 3
+          astutia: 2
+          fama: 60
+          pietas: 70
+        traits: [wise, pious]
+        personality:
+          ambition: 35
+          loyalty: 70
+          bond: 70
+      - id: char_marcia
+        birth_year: -316
+        sex: female
+        status: daughter
+        father: char_gaius_marcius_rutilus_censorinus
+        mother: char_licinia_marcia
+        attributes:
+          virtus: 1
+          prudentia: 2
+          gratia: 2
+          astutia: 2
+          fama: 50
+          pietas: 60
+        traits: [quiet, cheerful]
+        personality:
+          ambition: 30
+          loyalty: 75
+          bond: 75

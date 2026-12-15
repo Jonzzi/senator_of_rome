@@ -1,0 +1,604 @@
+# Russian localization. Keys are flattened to dotted paths by the loader.
+# Add new languages as separate files; never put user-visible Russian in code.
+
+map:
+  title: Карта
+  legend:
+    contested: жёлтая точка — спорная провинция
+    owner_border: цветная граница — владение
+
+province:
+  achaia:
+    name: Ахайя
+  aegyptus:
+    name: Египет
+  africa_proconsularis:
+    name: Проконсульская Африка
+  apulia:
+    name: Апулия
+  aquitania:
+    name: Аквитания
+  arabia_petraea:
+    name: Аравия Петрейская
+  armenia:
+    name: Армения
+  armorica:
+    name: Арморика
+  asia:
+    name: Азия
+  baetica:
+    name: Бетика
+  belgica:
+    name: Белгика
+  bithynia_et_pontus:
+    name: Вифиния и Понт
+  britannia:
+    name: Британия
+  bruttium:
+    name: Бруттий
+  caledonia:
+    name: Каледония
+  campania:
+    name: Кампания
+  cappadocia:
+    name: Каппадокия
+  celtica:
+    name: Кельтика
+  celtiberia:
+    name: Кельтиберия
+  cilicia:
+    name: Киликия
+  corsica:
+    name: Корсика
+  creta:
+    name: Крит
+  cyprus:
+    name: Кипр
+  dacia:
+    name: Дакия
+  epirus:
+    name: Эпир
+  etruria:
+    name: Этрурия
+  galatia:
+    name: Галатия
+  gallaecia:
+    name: Галлеция
+  gallia_cispadana:
+    name: Циспаданская Галлия
+  gallia_narbonensis:
+    name: Нарбонская Галлия
+  germania_inferior:
+    name: Нижняя Германия
+  germania_magna:
+    name: Великая Германия
+  germania_superior:
+    name: Верхняя Германия
+  hispania_citerior:
+    name: Ближняя Испания
+  illyria:
+    name: Иллирия
+  judaea:
+    name: Иудея
+  latium:
+    name: Лаций
+  libya:
+    name: Ливия
+  liguria:
+    name: Лигурия
+  lucania:
+    name: Лукания
+  lusitania:
+    name: Лузитания
+  lycia_et_pamphylia:
+    name: Ликия и Памфилия
+  macedonia:
+    name: Македония
+  mauretania:
+    name: Мавретания
+  mesopotamia:
+    name: Месопотамия
+  moesia:
+    name: Мёзия
+  noricum:
+    name: Норик
+  numidia:
+    name: Нумидия
+  pannonia:
+    name: Паннония
+  picenum:
+    name: Пицен
+  raetia:
+    name: Реция
+  samnium:
+    name: Самний
+  sardinia:
+    name: Сардиния
+  sarmatia:
+    name: Сарматия
+  scythia:
+    name: Скифия
+  sicilia_occidentalis:
+    name: Западная Сицилия
+  sicilia_orientalis:
+    name: Восточная Сицилия
+  syria:
+    name: Сирия
+  thracia:
+    name: Фракия
+  umbria:
+    name: Умбрия
+  venetia_et_histria:
+    name: Венетия и Истрия
+
+power:
+  armenia:
+    name: Армения
+  bithynia:
+    name: Вифиния
+  cappadocia:
+    name: Каппадокия
+  carthage:
+    name: Карфаген
+  crete:
+    name: Крит
+  galatia:
+    name: Галатия
+  getae:
+    name: Геты
+  illyria:
+    name: Иллирия
+  judaea:
+    name: Иудея
+  lysimachus:
+    name: Лисимах
+  macedon:
+    name: Македония
+  nabataea:
+    name: Набатея
+  numidia:
+    name: Нумидия
+  pergamon:
+    name: Пергам
+  pontus:
+    name: Понт
+  ptolemaic_egypt:
+    name: Птолемеи
+  rome:
+    name: Рим
+  seleucids:
+    name: Селевкиды
+  syracuse:
+    name: Сиракузы
+
+controller:
+  independent:
+    name: Независимые
+
+proconsulship:
+  aegyptus:
+    name: Египет
+  africa:
+    name: Африка
+  britannia:
+    name: Британия
+  danuvius:
+    name: Дунай
+  gallia:
+    name: Галлия
+  germania:
+    name: Германия
+  graecia:
+    name: Греция
+  hispania:
+    name: Испания
+  italia:
+    name: Италия
+  oriens:
+    name: Восток
+
+sea:
+  mare_adriaticum:
+    name: Адриатическое море
+  mare_aegaeum:
+    name: Эгейское море
+  mare_africanum:
+    name: Африканское море
+  mare_atlanticum:
+    name: Атлантическое море
+  mare_internum_occidentale:
+    name: Западное Внутреннее море
+  mare_internum_orientale:
+    name: Восточное Внутреннее море
+  mare_ionium:
+    name: Ионийское море
+  mare_ponticum:
+    name: Понтийское море
+  mare_tyrrhenum:
+    name: Тирренское море
+
+calendar:
+  era:
+    bc: до н.э.
+    ad: н.э.
+  half:
+    first: первая половина
+    second: вторая половина
+  format:
+    date: "{month} — {half}, {year} г. {era}"
+  month:
+    ianuarius:
+      name: Январь
+    februarius:
+      name: Февраль
+    martius:
+      name: Март
+    aprilis:
+      name: Апрель
+    maius:
+      name: Май
+    iunius:
+      name: Июнь
+    quintilis:
+      name: Квинтилий
+    sextilis:
+      name: Секстилий
+    september:
+      name: Сентябрь
+    october:
+      name: Октябрь
+    november:
+      name: Ноябрь
+    december:
+      name: Декабрь
+
+life_stage:
+  childhood:
+    name: Детство
+  cursus:
+    name: Cursus honorum
+  full:
+    name: Сенатор
+
+sex:
+  male: мужчина
+  female: женщина
+
+phase:
+  letters:
+    name: Письма
+  economy:
+    name: Деньги
+  senate:
+    name: Сенат
+  army:
+    name: Армия
+  personal:
+    name: Личные дела
+
+ui:
+  app:
+    title: Senator of Rome
+  player:
+    default_name: Сенатор
+  start:
+    subtitle: Сенатор. Письма. Карта.
+    hint: Стол сенатора · 1920×1080
+    new_campaign: Новая кампания
+    continue: Продолжить
+    quit: Выход
+  topbar:
+    turn: Ход
+    turn_format: "{label} {index}"
+    ap: ОД
+    ap_format: "{label}: {remaining}/{total}"
+    phase_format: "Фаза: {phase}"
+    status: "{turn}   ·   {phase}   ·   {ap}"
+    identity: "{name} · {gens}"
+    stage_age: "{stage} · {age}"
+  action:
+    advance_phase: Следующая фаза
+    end_turn: Конец хода
+    menu: Меню
+  pause:
+    title: Пауза
+    resume: Продолжить
+    quicksave: Быстрое сохранение
+    quickload: Быстрая загрузка
+    quit_to_menu: Выйти в меню
+    quit_game: Выйти из игры
+  finished:
+    title: Кампания завершена
+    date_format: "Последний год: {year} г. {era}"
+    to_menu: В главное меню
+    reason_campaign_end: Кампания дошла до конца истории.
+    reason_gens_extinct: Род угас. Наследников больше нет.
+  tooltip:
+    owner: "Владелец: {owner}"
+    owner_unknown: "Владелец: неизвестен"
+    region: "Область: {region}"
+    neighbors: "Соседи: {neighbors}"
+    contested: Спорная провинция
+    separator: ", "
+  toast:
+    campaign_started: Кампания начата
+    message_read: Письмо прочитано
+    message_answered: Ответ отправлен
+    letter_sent: Письмо написано
+    action_done: Действие выполнено
+    message_archived: Письмо сохранено в архиве
+    will_written: Завещание составлено
+    heir_changed: Наследник вступил в права
+  desk:
+    title: Стол сенатора
+    messages: Письма
+    actions: Действия
+    letter_topics: Написать письмо
+    no_messages: Новых писем нет.
+    no_actions: Нет доступных действий.
+    no_topics: Нет тем для письма.
+    close: Закрыть
+    reply: Ответить
+    read: Прочитать
+    archive: В архив
+    archived: В архиве
+    ap_cost: "{cost} ОД"
+    unknown_sender: Неизвестный отправитель
+    status:
+      queued: Новое
+      read: Прочитано
+      answered: Отвечено
+  family:
+    title: Семья и архив
+    members: Члены рода
+    archive: Семейный архив
+    will: Завещание
+    no_archive: В архиве пока пусто.
+    no_will: Завещание не составлено.
+    will_heir: "Наследник по завещанию: {name}"
+    will_written: "Составлено: {date}"
+    write_will: Назначить наследника
+    no_heirs: Нет живых родственников, достойных завещания.
+    age: "{age} лет"
+    age_one: "{age} год"
+    age_few: "{age} года"
+    age_many: "{age} лет"
+    sex: "Пол: {sex}"
+    traits: "Черты: {traits}"
+    no_traits: "Без особых черт"
+    father: "Отец: {name}"
+    mother: "Мать: {name}"
+    dead: умер
+    active: текущий персонаж
+    close: Закрыть
+  dynasty_select:
+    title: Выбор династии
+    subtitle: Кого вы поведёте через четыреста лет истории?
+    dynasties: Династии
+    characters: Персонажи
+    start: Начать кампанию
+    back: Назад
+    age: "{age} лет"
+    age_one: "{age} год"
+    age_few: "{age} года"
+    age_many: "{age} лет"
+    stage: "{stage}"
+    law: "Закон рода: {law}"
+    default: Стартовый персонаж
+    no_selection: Выберите род и персонажа.
+  map:
+    desk: Письма ({count})
+    desk_empty: Стол
+    family: Семья
+  save:
+    quicksave: Быстрое сохранение
+    autosave: Автосохранение
+    saved: Сохранено
+    loaded: Загружено
+    failed: Не удалось сохранить
+  display:
+    too_small: >-
+      Для игры требуется дисплей не меньше {required_width}×{required_height}.
+      Текущий размер: {width}×{height}. Измените разрешение или масштаб Windows.
+  error:
+    generic: Не удалось выполнить действие
+
+save:
+  error:
+    not_found: Сейв не найден
+    corrupted: Файл сейва повреждён
+    incompatible: Сейв несовместим с текущей версией
+    hash_mismatch: Хеш состояния не совпадает
+    write_failed: Не удалось записать файл сейва
+
+command:
+  error:
+    unknown: Неизвестная команда
+    session_broken: Сессия повреждена — загрузите последнее автосохранение
+    internal: Внутренняя ошибка выполнения команды
+    campaign_finished: Кампания завершена
+    personal_phase_last: Фаза личных дел — последняя, ход завершается кнопкой «Конец хода»
+    not_enough_ap: Недостаточно ОД
+    wrong_phase: Действие недоступно в этой фазе
+    unknown_message: Письмо не найдено
+    message_not_available: Письмо ещё не доставлено
+    message_already_read: Письмо уже прочитано
+    message_already_answered: Письмо уже отвечено
+    unknown_reply: Такого варианта ответа нет
+    unknown_action: Действие не найдено
+    unknown_letter_topic: Тема письма не найдена
+    reply_message_missing: Ответное письмо не настроено в контенте
+    unsupported_recipient: Получатель письма не поддерживается
+    queue_full: Слишком много писем — сначала разберитесь с текущими
+    unknown_character: Персонаж не найден
+    cannot_inherit: Этот персонаж не может наследовать
+    will_too_expensive: Недостаточно ОД для составления завещания
+    message_not_archivable: Это письмо нельзя сохранить в архиве
+
+# TODO(content): placeholder correspondent, messages, actions and letter topics.
+correspondent:
+  test_senator:
+    name: Тестовый сенатор
+
+channel:
+  familia:
+    name: Семья
+  clientela:
+    name: Клиентела
+  amicitia:
+    name: Дружба
+  kin:
+    name: Родня
+  women:
+    name: Женщины
+  public_life:
+    name: Публичная жизнь
+
+message_category:
+  official:
+    name: Официальное
+  administrative:
+    name: Административное
+  military:
+    name: Военное
+  personal:
+    name: Личное
+  economic:
+    name: Хозяйственное
+  religious:
+    name: Религиозное
+  political:
+    name: Политическое
+  external:
+    name: Внешнее
+  rumor:
+    name: Слух
+  urgent:
+    name: Срочное
+
+perception:
+  exact: "{value}"
+  verbal:
+    low: низкий
+    medium: средний
+    high: высокий
+  bool:
+    "yes": да
+    "no": нет
+  hidden: неизвестно
+
+message:
+  test_harvest_report:
+    text: >-
+      Управляющий пишет из Остии: урожай скуден, запасов едва хватит до весны.
+      Нужно решить, ждать ли цен или искать хлеб в другом месте.
+    reply:
+      thanks: Поблагодарить и обещать помощь
+      ignore: Оставить без ответа
+  test_harvest_rumor:
+    text: >-
+      На форуме шепчутся, будто урожай в Остии погиб целиком и хлеба не будет вовсе.
+  test_harvest_reply:
+    text: >-
+      Благодарю за письмо. Пришлю подробный отчёт о запасах к концу месяца.
+  kin_death_notice:
+    text: >-
+      В вашей семье траур. Один из родственников умер, и дела рода требуют
+      вашего внимания.
+  rivalry_notice:
+    text: >-
+      Родственник считает, что его обошли при наследовании. Он не спешит
+      показывать обиду открыто.
+
+action:
+  consult_rumors:
+    name: Расспросить о слухах
+    description: Потратить время на форуме и узнать, о чём говорят люди.
+
+letter_topic:
+  test_ask_harvest:
+    name: Спросить о запасах
+    description: Написать управляющему и запросить отчёт о хлебе.
+
+# TODO(content): test-only names. Replace with authored families and traits.
+gens:
+  test_gens_valeria:
+    name: Валерии
+    description: Тестовый патрицианский род.
+  test_gens_cornelia:
+    name: Корнелии
+    description: Тестовый плебейский род.
+
+character:
+  status:
+    senator: сенатор
+    equestrian: всадник
+    wife: жена
+    daughter: дочь
+    child: ребёнок
+  test_char_valerius_pater:
+    name: Валерий Старший
+  test_char_manius:
+    name: Маний Валерий
+  test_char_servius:
+    name: Сервий Валерий
+  test_char_lucius:
+    name: Луций Валерий
+  test_char_marcus:
+    name: Марк Валерий
+  test_char_gaius:
+    name: Гай Валерий
+  test_char_quintus:
+    name: Квинт Валерий
+  test_char_cornelius_pater:
+    name: Корнелий Старший
+  test_char_aulus:
+    name: Авл Корнелий
+  test_char_gnaeus:
+    name: Гней Корнелий
+  test_char_servilia:
+    name: Сервилия
+  test_char_decimus:
+    name: Децим Корнелий
+  test_char_tiberius:
+    name: Тиберий Корнелий
+  test_char_publius:
+    name: Публий Корнелий
+
+trait:
+  test_trait_proud:
+    name: Гордый
+    description: Тестовая черта.
+  test_trait_loyal:
+    name: Верный
+    description: Тестовая черта.
+  test_trait_cautious:
+    name: Осторожный
+    description: Тестовая черта.
+  test_trait_ambitious:
+    name: Честолюбивый
+    description: Тестовая черта.
+
+law:
+  agnatic_primogeniture:
+    name: Агнатическое первородство
+    description: Старший законный сын наследует дело и имя отца.
+
+archive:
+  letter:
+    title: Письмо
+    note: Письмо сохранено в семейном архиве.
+  will:
+    title: Завещание
+    note: Завещание хранится в семейном архиве.
+  record:
+    title: Семейная запись
+    note: Запись о событиях рода.
+  succession:
+    title: Запись о наследовании
+    note: Наследник вступил в права.
+
+chronicle:
+  character_died: В роду умер близкий человек.
+  succession: Наследник принял дела рода.
+  gens_extinct: Род угас.

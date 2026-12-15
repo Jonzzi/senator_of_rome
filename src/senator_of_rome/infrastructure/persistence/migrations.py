@@ -153,9 +153,61 @@ def _migrate_3_to_4(state: dict[str, object]) -> dict[str, object]:
     return state
 
 
+def _migrate_4_to_5(state: dict[str, object]) -> dict[str, object]:
+    """Add gens metadata and character attributes introduced by ADR-0020.
+
+    Migration never guesses started values. A legacy gens becomes plebeian with
+    neutral reputation and no relations; a legacy character gets neutral
+    attributes, no status, no offices, no epithets and no spouse.
+    """
+    meta = _require_mapping(state.get("meta"), "state.meta")
+    meta["schema_version"] = 5
+    state["meta"] = meta
+
+    dynasty = _require_mapping(state.get("dynasty"), "state.dynasty")
+    gens = _require_mapping(dynasty.get("gens"), "state.dynasty.gens")
+    for gens_id, entry in gens.items():
+        item = _require_mapping(entry, f"state.dynasty.gens.{gens_id}")
+        item.setdefault("social_class", "plebeian")
+        item.setdefault(
+            "reputation",
+            {"plebs": 0, "senate": 0, "army": 0, "priests": 0},
+        )
+        item.setdefault("relations", {})
+        gens[gens_id] = item
+    dynasty["gens"] = gens
+
+    characters = _require_mapping(dynasty.get("characters"), "state.dynasty.characters")
+    for character_id, entry in characters.items():
+        item = _require_mapping(entry, f"state.dynasty.characters.{character_id}")
+        item.setdefault(
+            "attributes",
+            {
+                "virtus": 3,
+                "prudentia": 3,
+                "gratia": 3,
+                "astutia": 3,
+                "fama": 50,
+                "pietas": 50,
+            },
+        )
+        item.setdefault("status", None)
+        item.setdefault("head_of_gens", False)
+        item.setdefault("office", None)
+        item.setdefault("former_offices", [])
+        item.setdefault("epithets", [])
+        item.setdefault("natal_gens_id", None)
+        item.setdefault("spouse_id", None)
+        characters[character_id] = item
+    dynasty["characters"] = characters
+    state["dynasty"] = dynasty
+    return state
+
+
 _MIGRATIONS: dict[int, Callable[[dict[str, object]], dict[str, object]]] = {
     2: _migrate_2_to_3,
     3: _migrate_3_to_4,
+    4: _migrate_4_to_5,
 }
 
 

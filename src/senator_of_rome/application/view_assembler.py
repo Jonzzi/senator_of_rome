@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from senator_of_rome.application.i18n import format_age
 from senator_of_rome.application.perception import render_claim_text
 from senator_of_rome.application.ports.content import ContentPort
 from senator_of_rome.application.resolvers.availability import action_available
@@ -87,7 +88,7 @@ def _member_view(
     return FamilyMemberView(
         id=character.id,
         name=_character_name(content, character),
-        age_label=content.text("ui.family.age").format(age=age),
+        age_label=format_age(content, age),
         sex=content.text(f"sex.{character.sex.value}"),
         alive=character.alive,
         is_active=character.id == active_id,
@@ -262,9 +263,7 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         HeirOptionView(
             id=character.id,
             name=_character_name(content, character),
-            age_label=content.text("ui.family.age").format(
-                age=_age_at(content, character, state.tick)
-            ),
+            age_label=format_age(content, _age_at(content, character, state.tick)),
         )
         for character in sorted(
             (
@@ -340,7 +339,7 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         unread_letters=state.information.unread_count(actor_id),
         gens_name=content.text(f"gens.{gens.id}.name"),
         player_age=age,
-        player_age_label=content.text("ui.family.age").format(age=age),
+        player_age_label=format_age(content, age),
         family=family,
         archive=archive,
         will=will_view,
@@ -374,8 +373,10 @@ def assemble_dynasty_options(content: ContentPort) -> tuple[DynastyChoiceView, .
             CharacterChoiceView(
                 id=character.id,
                 name=_character_name(content, character),
-                age_label=content.text("ui.dynasty_select.age").format(
-                    age=character.age_at(start_year)
+                age_label=format_age(
+                    content,
+                    character.age_at(start_year),
+                    scope="ui.dynasty_select",
                 ),
                 stage_name=content.text(
                     f"life_stage.{life_stage.stage_for_age(character.age_at(start_year)).value}.name"
