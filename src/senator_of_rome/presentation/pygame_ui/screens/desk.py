@@ -5,6 +5,7 @@ from __future__ import annotations
 import pygame
 
 from senator_of_rome.application.views.player_view import LetterView
+from senator_of_rome.presentation.pygame_ui.hints import draw_hint
 from senator_of_rome.presentation.pygame_ui.screens.base import Screen, UiController
 from senator_of_rome.presentation.pygame_ui.text import (
     draw_text_block,
@@ -31,6 +32,29 @@ _ROW_HEIGHT = 64
 _ROW_GAP = 8
 _ROWS_VISIBLE = 8
 _TEXT_LEFT = 20
+_ACTIONS_TOP = 56
+_ACTION_ROW_STEP = BUTTON_HEIGHT + 8
+_EMPTY_ACTIONS_BOTTOM = 80
+_TOPICS_MIN_TOP = 120
+_TOPICS_GAP = 24
+_CLOSE_WIDTH = 160
+_ARCHIVE_WIDTH = 200
+_END_TURN_WIDTH = 180
+_ADVANCE_WIDTH = 220
+_OBLIGATIONS_WIDTH = 160
+_BOTTOM_GAP = 12
+
+
+def _topics_top(panel: pygame.Rect, action_count: int) -> int:
+    """Return the first pixel row of the letter-topic block.
+
+    Topics start below the action list instead of at the panel midpoint:
+    all ten topics must stay inside the panel in every phase.
+    """
+    actions_bottom = (
+        _ACTIONS_TOP + action_count * _ACTION_ROW_STEP if action_count else _EMPTY_ACTIONS_BOTTOM
+    )
+    return panel.y + max(_TOPICS_MIN_TOP, actions_bottom + _TOPICS_GAP)
 
 
 class DeskScreen(Screen):
@@ -40,17 +64,36 @@ class DeskScreen(Screen):
         self._mouse_pos: tuple[int, int] = (0, 0)
         self._selected_id: str | None = None
         self._letter_offset = 0
-        close_x = SCREEN_WIDTH - MARGIN - 160
+        close_x = SCREEN_WIDTH - MARGIN - _CLOSE_WIDTH
+        archive_x = close_x - _BOTTOM_GAP - _ARCHIVE_WIDTH
+        end_turn_x = archive_x - _BOTTOM_GAP - _END_TURN_WIDTH
+        advance_x = end_turn_x - _BOTTOM_GAP - _ADVANCE_WIDTH
+        obligations_x = advance_x - _BOTTOM_GAP - _OBLIGATIONS_WIDTH
         bottom_y = SCREEN_HEIGHT - MARGIN - BUTTON_HEIGHT
         self._close_button = Button(
-            pygame.Rect(close_x, bottom_y, 160, BUTTON_HEIGHT),
+            pygame.Rect(close_x, bottom_y, _CLOSE_WIDTH, BUTTON_HEIGHT),
             "",
             "close",
         )
         self._archive_button = Button(
-            pygame.Rect(close_x - 20 - 200, bottom_y, 200, BUTTON_HEIGHT),
+            pygame.Rect(archive_x, bottom_y, _ARCHIVE_WIDTH, BUTTON_HEIGHT),
             "",
             "archive",
+        )
+        self._end_turn_button = Button(
+            pygame.Rect(end_turn_x, bottom_y, _END_TURN_WIDTH, BUTTON_HEIGHT),
+            "",
+            "end_turn",
+        )
+        self._advance_button = Button(
+            pygame.Rect(advance_x, bottom_y, _ADVANCE_WIDTH, BUTTON_HEIGHT),
+            "",
+            "advance",
+        )
+        self._obligations_button = Button(
+            pygame.Rect(obligations_x, bottom_y, _OBLIGATIONS_WIDTH, BUTTON_HEIGHT),
+            "",
+            "obligations",
         )
 
     def on_enter(self, controller: UiController) -> None:
@@ -115,6 +158,21 @@ class DeskScreen(Screen):
         )
         self._archive_button.enabled = letter is not None and letter.can_archive
         self._archive_button.draw(surface, fonts, theme, self._mouse_pos)
+        view = controller.view
+        self._advance_button.label = controller.text("ui.action.advance_phase")
+        self._advance_button.enabled = view.can_advance_phase
+        self._advance_button.draw(surface, fonts, theme, self._mouse_pos)
+        self._obligations_button.label = controller.text("ui.map.obligations_empty")
+        self._obligations_button.draw(surface, fonts, theme, self._mouse_pos)
+        self._end_turn_button.label = controller.text("ui.action.end_turn")
+        self._end_turn_button.enabled = view.can_end_turn
+        self._end_turn_button.draw(surface, fonts, theme, self._mouse_pos)
+        draw_hint(
+            surface,
+            controller,
+            "ui.hint.desk",
+            top=SCREEN_HEIGHT - MARGIN - BUTTON_HEIGHT + 6,
+        )
 
         if not controller.view.letters:
             draw_text_centered(
@@ -274,7 +332,7 @@ class DeskScreen(Screen):
         for index, action in enumerate(controller.view.actions):
             rect = pygame.Rect(
                 panel.x + 12,
-                panel.y + 56 + index * (BUTTON_HEIGHT + 8),
+                panel.y + _ACTIONS_TOP + index * _ACTION_ROW_STEP,
                 panel.width - 24,
                 BUTTON_HEIGHT,
             )
@@ -282,9 +340,6 @@ class DeskScreen(Screen):
             button = Button(rect, label, action.id)
             button.enabled = action.enabled
             button.draw(surface, fonts, theme, self._mouse_pos)
-
-    def _topics_top(self, panel: pygame.Rect) -> int:
-        return panel.y + panel.height // 2
 
     def _draw_topics(
         self,
@@ -294,7 +349,7 @@ class DeskScreen(Screen):
     ) -> None:
         fonts = controller.fonts
         theme = controller.theme
-        top = self._topics_top(panel)
+        top = _topics_top(panel, len(controller.view.actions))
         heading = fonts.heading.render(
             controller.text("ui.desk.letter_topics"),
             True,
@@ -335,6 +390,12 @@ class DeskScreen(Screen):
             controller.close_desk()
         elif key == pygame.K_a:
             self._archive_selected(controller)
+        elif key == pygame.K_o:
+            controller.open_obligations()
+        elif key == pygame.K_SPACE and controller.view.can_advance_phase:
+            controller.advance_phase()
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and controller.view.can_end_turn:
+            controller.end_turn()
         elif key == pygame.K_F5:
             controller.quicksave()
         elif key == pygame.K_F9:
@@ -350,6 +411,16 @@ class DeskScreen(Screen):
             return
         if self._archive_button.hit(position):
             self._archive_selected(controller)
+            return
+        if self._advance_button.hit(position):
+            controller.advance_phase()
+            return
+        if self._obligations_button.hit(position):
+            controller.open_obligations()
+            return
+        if self._end_turn_button.hit(position):
+            controller.end_turn()
+            self._ensure_selection(controller)
             return
         list_rect = pygame.Rect(MARGIN, _CONTENT_TOP, _LIST_WIDTH, _CONTENT_HEIGHT)
         letters = self._visible_letters(controller)
@@ -407,7 +478,7 @@ class DeskScreen(Screen):
                 if action.enabled:
                     controller.perform_action(action.id)
                 return
-        top = self._topics_top(right_rect)
+        top = _topics_top(right_rect, len(controller.view.actions))
         for index, topic in enumerate(controller.view.letter_topics):
             rect = pygame.Rect(
                 right_rect.x + 12,

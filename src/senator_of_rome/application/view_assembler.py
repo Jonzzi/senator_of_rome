@@ -14,24 +14,137 @@ from senator_of_rome.application.views.player_view import (
     ActionView,
     ArchiveEntryView,
     CampaignDateView,
+    ChronicleEntryView,
     FamilyMemberView,
     HeirOptionView,
     LetterTopicView,
     LetterView,
+    ObligationView,
     PlayerView,
     ReplyOptionView,
+    ReputationView,
+    StatView,
     WillView,
 )
 from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.campaign.state import CampaignState
 from senator_of_rome.domain.dynasty.character import Character
+from senator_of_rome.domain.endgame.chronicle import ChronicleEntry
 from senator_of_rome.domain.information.messages import MessageStatus
+from senator_of_rome.domain.obligations.state import ObligationStatus
 from senator_of_rome.domain.time.turn import Phase
 
 _VISIBLE_MESSAGE_STATUSES = frozenset(
     {MessageStatus.QUEUED, MessageStatus.READ, MessageStatus.ANSWERED}
 )
 _ARCHIVABLE_STATUSES = _VISIBLE_MESSAGE_STATUSES
+
+_STAT_IDS = ("virtus", "prudentia", "gratia", "astutia", "fama", "pietas")
+_STAT_FORMS = {
+    "virtus": "feminine",
+    "prudentia": "feminine",
+    "gratia": "neuter",
+    "astutia": "feminine",
+    "fama": "feminine",
+    "pietas": "neuter",
+}
+_REPUTATION_GROUPS = ("plebs", "senate", "army", "priests")
+_REPUTATION_LEVELS = {
+    1: "hostile",
+    2: "cold",
+    3: "even",
+    4: "respect",
+    5: "reverence",
+}
+_CHRONICLE_LIMIT = 20
+_CHRONICLE_ALIASES = {
+    "character_id": "character",
+    "deceased_id": "deceased",
+    "heir_id": "heir",
+    "action_id": "result",
+    "obligation_kind": "obligation",
+}
+
+
+def _stat_view(
+    content: ContentPort,
+    stat_id: str,
+    value: int,
+) -> StatView:
+    """Render one capability as a localized verbal level."""
+    if stat_id in ("fama", "pietas"):
+        level = content.scale_rules.level_for(stat_id, value)
+    else:
+        level = max(1, min(5, value))
+    form = _STAT_FORMS[stat_id]
+    return StatView(
+        id=stat_id,
+        name=content.text(f"ui.stat.{stat_id}"),
+        value=content.text(f"ui.stat.level.{level}.{form}"),
+    )
+
+
+def _office_name(content: ContentPort, office_id: str) -> str:
+    try:
+        return content.text(f"office.{office_id}")
+    except KeyError:
+        return office_id
+
+
+def _epithet_name(content: ContentPort, epithet_id: str) -> str:
+    try:
+        return content.text(f"epithet.{epithet_id}.name")
+    except KeyError:
+        return epithet_id
+
+
+def _obligation_kind_name(content: ContentPort, kind: str) -> str:
+    try:
+        return content.text(f"obligation.kind.{kind}")
+    except KeyError:
+        return kind
+
+
+def _action_result_text(content: ContentPort, action_id: str) -> str:
+    """Return the localized action outcome or an empty string when absent."""
+    try:
+        return content.text(f"ui.action.{action_id}.result")
+    except KeyError:
+        return ""
+
+
+def _chronicle_text(
+    state: CampaignState,
+    content: ContentPort,
+    entry: ChronicleEntry,
+) -> str:
+    """Render one chronicle record, resolving character and content aliases."""
+    summary_key = entry.summary_key
+    data = dict(entry.data)
+    try:
+        template = content.text(summary_key)
+    except KeyError:
+        template = summary_key
+
+    values: dict[str, object] = dict(data)
+    for source, alias in _CHRONICLE_ALIASES.items():
+        raw = data.get(source)
+        if raw is None:
+            continue
+        if source in ("character_id", "deceased_id", "heir_id"):
+            character = state.dynasty.characters.get(str(raw))
+            values[alias] = _character_name(content, character) if character is not None else raw
+        elif source == "action_id":
+            try:
+                values[alias] = content.text(f"ui.action.{raw}.result")
+            except KeyError:
+                values[alias] = raw
+        else:
+            values[alias] = _obligation_kind_name(content, str(raw))
+    try:
+        return template.format(**values)
+    except (KeyError, IndexError, ValueError):
+        return template
 
 
 def _calendar_label(content: ContentPort, tick: Tick) -> str:
@@ -85,6 +198,17 @@ def _member_view(
         if character.mother_id is not None
         else None
     )
+    status_name = (
+        ""
+        if character.status is None
+        else content.text(f"character.status.{character.status.value}")
+    )
+    death_age_label = None
+    if not character.alive and character.death_tick is not None:
+        death_age = _age_at(content, character, character.death_tick)
+        death_age_label = content.text("ui.family.death_age").format(
+            age=format_age(content, death_age)
+        )
     return FamilyMemberView(
         id=character.id,
         name=_character_name(content, character),
@@ -95,6 +219,18 @@ def _member_view(
         traits=tuple(content.text(f"trait.{trait_id}.name") for trait_id in character.traits),
         father_name=None if father is None else _character_name(content, father),
         mother_name=None if mother is None else _character_name(content, mother),
+        status_name=status_name,
+        is_head_of_gens=character.head_of_gens,
+        office_name=(None if character.office is None else _office_name(content, character.office)),
+        former_offices=tuple(
+            _office_name(content, office_id) for office_id in character.former_offices
+        ),
+        epithets=tuple(_epithet_name(content, epithet_id) for epithet_id in character.epithets),
+        stats=tuple(
+            _stat_view(content, stat_id, getattr(character.attributes, stat_id))
+            for stat_id in _STAT_IDS
+        ),
+        death_age_label=death_age_label,
     )
 
 
@@ -207,6 +343,19 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
     active = dynasty.active_character
     gens = dynasty.active_gens
     actor_id = active.id
+    social_class_name = content.text(f"social_class.{gens.social_class.value}")
+    gens_reputation = tuple(
+        ReputationView(
+            group=content.text(f"ui.reputation.{group}"),
+            value=content.text(
+                "ui.reputation.value."
+                + _REPUTATION_LEVELS[
+                    content.scale_rules.level_for("reputation", getattr(gens.reputation, group))
+                ]
+            ),
+        )
+        for group in _REPUTATION_GROUPS
+    )
     age = active.age_at(date.historical_year)
     stage = content.dynasty_rules.life_stage.stage_for_age(age)
     knowledge = state.information.for_actor(actor_id)
@@ -229,6 +378,7 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
             cost_ap=definition.cost_ap,
             ap_label=content.text("ui.desk.ap_cost").format(cost=definition.cost_ap),
             enabled=action_available(state, definition),
+            result=_action_result_text(content, definition.id),
         )
         for definition in content.action_definitions()
         if definition.phase is state.turn.phase
@@ -302,6 +452,30 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         for entry in state.information.archives_for(gens.id)
     )
 
+    obligations = tuple(
+        ObligationView(
+            id=entry.id,
+            kind_name=_obligation_kind_name(content, entry.kind),
+            due_label=_calendar_label(content, entry.due_tick),
+            status_name=content.text(f"obligation.status.{entry.status.value}"),
+            is_open=entry.status is ObligationStatus.OPEN,
+            can_complete=(
+                not state.endgame.is_finished
+                and entry.status is ObligationStatus.OPEN
+                and entry.due_tick >= state.tick
+                and content.obligation_rules.complete_cost_ap <= state.turn.ap_remaining
+            ),
+        )
+        for entry in (*state.obligations.open_entries(), *state.obligations.closed_entries())
+    )
+    chronicle = tuple(
+        ChronicleEntryView(
+            date_label=_calendar_label(content, entry.tick),
+            text=_chronicle_text(state, content, entry),
+        )
+        for entry in reversed(state.chronicle.entries[-_CHRONICLE_LIMIT:])
+    )
+
     endgame_reason = None
     if state.endgame.is_finished:
         key = (
@@ -313,6 +487,7 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
 
     return PlayerView(
         campaign_id=state.meta.campaign_id,
+        player_id=actor_id,
         player_name=_character_name(content, active),
         life_stage_name=content.text(f"life_stage.{stage.value}.name"),
         date=CampaignDateView(
@@ -352,6 +527,10 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
             and will_cost_ap <= state.turn.ap_remaining
         ),
         endgame_reason=endgame_reason,
+        social_class_name=social_class_name,
+        gens_reputation=gens_reputation,
+        obligations=obligations,
+        chronicle=chronicle,
     )
 
 

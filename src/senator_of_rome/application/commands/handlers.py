@@ -12,12 +12,14 @@ from senator_of_rome.application.commands.information import (
     ReadMessage,
     WriteLetter,
 )
+from senator_of_rome.application.commands.obligations import CompleteObligation
 from senator_of_rome.application.commands.outcome import CommandOutcome
 from senator_of_rome.application.commands.system import AdvancePhase, EndTurn
 from senator_of_rome.application.ports.content import (
     ContentPort,
     CreateFactEffect,
     InformationRules,
+    ObligationRules,
     QueueMessageEffect,
 )
 from senator_of_rome.application.resolvers.effects import (
@@ -25,6 +27,7 @@ from senator_of_rome.application.resolvers.effects import (
     apply_effects,
     precheck_effects,
 )
+from senator_of_rome.application.resolvers.information import create_fact
 from senator_of_rome.application.turn_engine import TurnEngine
 from senator_of_rome.core.ids import EntityKind, EntityRef, GensId
 from senator_of_rome.core.results import ErrorInfo
@@ -32,8 +35,10 @@ from senator_of_rome.core.rng import RngService
 from senator_of_rome.domain.campaign.state import CampaignState
 from senator_of_rome.domain.dynasty.rules import SuccessionRules
 from senator_of_rome.domain.dynasty.will import Will
+from senator_of_rome.domain.endgame.chronicle import ChronicleEntry
 from senator_of_rome.domain.information.archive import ArchiveEntry, ArchiveKind
 from senator_of_rome.domain.information.messages import MessageStatus
+from senator_of_rome.domain.obligations.state import ObligationStatus
 from senator_of_rome.domain.time.turn import Phase
 
 _CAMPAIGN_FINISHED = ErrorInfo(
@@ -95,6 +100,14 @@ _WILL_TOO_EXPENSIVE = ErrorInfo(
 _MESSAGE_NOT_ARCHIVABLE = ErrorInfo(
     code="message_not_archivable",
     localization_key="command.error.message_not_archivable",
+)
+_UNKNOWN_OBLIGATION = ErrorInfo(
+    code="unknown_obligation",
+    localization_key="command.error.unknown_obligation",
+)
+_OBLIGATION_NOT_OPEN = ErrorInfo(
+    code="obligation_not_open",
+    localization_key="command.error.obligation_not_open",
 )
 
 
@@ -392,5 +405,62 @@ class PerformActionHandler:
             self._content,
             self._rules,
             actor_id=actor_id,
+        )
+        state.chronicle.add(
+            ChronicleEntry(
+                tick=state.tick,
+                event_type="action_performed",
+                summary_key=f"chronicle.action.{definition.id}",
+                data={"action_id": definition.id, "character_id": actor_id},
+            )
+        )
+        return CommandOutcome.ok()
+
+
+class CompleteObligationHandler:
+    """Fulfil one open obligation, spending AP and recording the outcome."""
+
+    command_type: type[Command] = CompleteObligation
+
+    __slots__ = ("_rules",)
+
+    def __init__(self, rules: ObligationRules) -> None:
+        self._rules = rules
+
+    def handle(self, state: CampaignState, command: Command) -> CommandOutcome:
+        if not isinstance(command, CompleteObligation):
+            raise TypeError("CompleteObligationHandler received the wrong command type")
+        if state.endgame.is_finished:
+            return CommandOutcome.reject(_CAMPAIGN_FINISHED)
+        try:
+            obligation = state.obligations.obligation(command.obligation_id)
+        except KeyError:
+            return CommandOutcome.reject(_UNKNOWN_OBLIGATION)
+        if obligation.status is not ObligationStatus.OPEN or obligation.due_tick < state.tick:
+            return CommandOutcome.reject(_OBLIGATION_NOT_OPEN)
+        cost = self._rules.complete_cost_ap
+        if cost > state.turn.ap_remaining:
+            return CommandOutcome.reject(_NOT_ENOUGH_AP)
+        actor_id = state.dynasty.active_character_id
+        state.turn.spend_ap(cost)
+        state.obligations.complete(obligation.id, state.tick)
+        create_fact(
+            state,
+            kind="obligation_fulfilled",
+            tick=state.tick,
+            subjects=(EntityRef(kind=EntityKind.OBLIGATION, entity_id=obligation.id),),
+            data={"obligation_kind": obligation.kind},
+        )
+        state.chronicle.add(
+            ChronicleEntry(
+                tick=state.tick,
+                event_type="obligation_fulfilled",
+                summary_key="chronicle.obligation_fulfilled",
+                data={
+                    "obligation_kind": obligation.kind,
+                    "obligation_id": obligation.id,
+                    "character_id": actor_id,
+                },
+            )
         )
         return CommandOutcome.ok()

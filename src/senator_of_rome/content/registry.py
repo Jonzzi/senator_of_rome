@@ -19,8 +19,11 @@ from senator_of_rome.application.ports.content import (
     InformationRules,
     LetterTopicDefinition,
     MessageDefinition,
+    ObligationRules,
     QueueMessageEffect,
     ReplyDefinition,
+    ScaleRules,
+    ScenarioMessageStart,
     ScenarioStart,
     TurnRules,
 )
@@ -354,6 +357,20 @@ class ContentRegistry:
             ),
         )
 
+    @property
+    def obligation_rules(self) -> ObligationRules:
+        """Obligation lifecycle coefficients from ``balance.yaml``."""
+        return ObligationRules(complete_cost_ap=self.balance.obligations.complete_cost_ap)
+
+    @property
+    def scale_rules(self) -> ScaleRules:
+        """Verbal-scale thresholds from ``balance.yaml``."""
+        return ScaleRules(
+            fama=tuple(self.balance.scales.fama),
+            pietas=tuple(self.balance.scales.pietas),
+            reputation=tuple(self.balance.scales.reputation),
+        )
+
     def dynasty_definitions(self) -> tuple[DynastyDefinition, ...]:
         """All playable dynasties in file order."""
         return tuple(_dynasty_from_spec(spec) for spec in self.families.dynasties)
@@ -421,6 +438,13 @@ class ContentRegistry:
             controllers={row.id: row.controller for row in self.scenario.provinces},
             contested=tuple(row.id for row in self.scenario.provinces if row.contested),
             playable_power_id=playable[0],
+            messages=tuple(
+                ScenarioMessageStart(
+                    message_id=item.message,
+                    delay_ticks=item.delay_ticks,
+                )
+                for item in self.scenario.start_messages
+            ),
         )
 
     def text(self, key: str) -> str:

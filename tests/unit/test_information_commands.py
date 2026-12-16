@@ -291,6 +291,27 @@ def test_perform_action_is_phase_bound_and_queues_its_message(
     assert session.journal[-1].payload == {"action_id": "consult_rumors"}
 
 
+def test_perform_action_writes_its_result_to_the_chronicle(
+    registry: ContentRegistry,
+) -> None:
+    session = _session(registry)
+    _goto_personal(session)
+
+    result = session.execute(PerformAction("consult_rumors"))
+
+    assert result.accepted
+    entry = session.state.chronicle.entries[-1]
+    assert entry.event_type == "action_performed"
+    assert entry.summary_key == "chronicle.action.consult_rumors"
+    assert entry.data["action_id"] == "consult_rumors"
+    assert entry.data["character_id"] == _actor(session)
+    view = result.view
+    assert view.actions[0].result == registry.text("ui.action.consult_rumors.result")
+    assert view.chronicle[0].text == registry.text("chronicle.action.consult_rumors").format(
+        character=view.player_name
+    )
+
+
 def test_perform_action_rejects_unknown_actions_and_missing_ap(
     registry: ContentRegistry,
 ) -> None:

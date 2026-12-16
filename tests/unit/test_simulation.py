@@ -104,6 +104,12 @@ def test_obligation_expires_only_after_its_due_tick(registry: ContentRegistry) -
     assert state.obligations.entries[0].status is ObligationStatus.EXPIRED
     assert state.obligations.entries[1].status is ObligationStatus.OPEN
     assert state.obligations.entries[2].status is ObligationStatus.DONE
+    chronicle_entry = state.chronicle.entries[-1]
+    assert chronicle_entry.tick == Tick(4)
+    assert chronicle_entry.event_type == "obligation_expired"
+    assert chronicle_entry.summary_key == "chronicle.obligation_expired"
+    assert chronicle_entry.data["obligation_id"] == "ob_letter"
+    assert chronicle_entry.data["obligation_kind"] == "letter"
 
     state.tick = Tick(6)
     context = TickContext(state=state, tick=Tick(6), rng=RngService(7), events=[])

@@ -264,6 +264,10 @@ sex:
   male: мужчина
   female: женщина
 
+social_class:
+  patrician: патриции
+  plebeian: плебеи
+
 phase:
   letters:
     name: Письма
@@ -296,10 +300,25 @@ ui:
     status: "{turn}   ·   {phase}   ·   {ap}"
     identity: "{name} · {gens}"
     stage_age: "{stage} · {age}"
+  hint:
+    map: "L — письма · F — семья · O — дела · Space — фаза · Enter — конец хода · F5/F9 — сохранить/загрузить"
+    desk: "A — в архив · O — дела · Space — фаза · Enter — конец хода · Esc — назад"
+    family: "O — дела · Esc — назад"
+    obligations: "Esc — назад · Space — фаза · Enter — конец хода · F5/F9 — сохранить/загрузить"
   action:
     advance_phase: Следующая фаза
     end_turn: Конец хода
     menu: Меню
+    family_time:
+      result: Время с семьёй проведено.
+    consult_rumors:
+      result: Слухи на форуме выслушаны.
+    visit_archive:
+      result: Семейный архив перечитан.
+    public_sacrifice:
+      result: Публичная жертва принесена.
+    inspect_estate:
+      result: Имение осмотрено.
   pause:
     title: Пауза
     resume: Продолжить
@@ -329,6 +348,7 @@ ui:
     message_archived: Письмо сохранено в архиве
     will_written: Завещание составлено
     heir_changed: Наследник вступил в права
+    obligation_completed: Обязательство исполнено
   desk:
     title: Стол сенатора
     messages: Письма
@@ -386,6 +406,8 @@ ui:
     law_change: Изменить обычай рода
     death_age: "Возраст смерти: {age}"
     trait_tooltip: "{name} — {description}"
+    social_class: "Сословие: {social_class}"
+    former_offices: "Прежние должности: {offices}"
   dynasty_select:
     title: Выбор династии
     subtitle: Кого вы поведёте через четыреста лет истории?
@@ -479,6 +501,16 @@ ui:
     desk: Письма ({count})
     desk_empty: Стол
     family: Семья
+    obligations: Дела ({count})
+    obligations_empty: Дела
+  obligations:
+    title: Дела рода
+    open: Открытые обязательства
+    closed: Закрытые и истёкшие
+    empty_open: Открытых обязательств нет.
+    empty_closed: Закрытых обязательств нет.
+    complete: Выполнить
+    due: "Срок: {date}"
   save:
     quicksave: Быстрое сохранение
     autosave: Автосохранение
@@ -523,6 +555,8 @@ command:
     cannot_inherit: Этот человек не может наследовать род.
     will_too_expensive: Недостаточно ОД, чтобы составить завещание.
     message_not_archivable: Это письмо нельзя сохранить в архиве.
+    unknown_obligation: Обязательство не найдено.
+    obligation_not_open: Это обязательство уже закрыто или его срок истёк.
 
 correspondent:
   senate_secretary:
@@ -905,6 +939,33 @@ action:
     name: Осмотреть имение
     description: Проверить хозяйство, запасы и людей, которые ими управляют.
 
+obligation:
+  kind:
+    attend_senate: Явиться в Сенат
+    take_office: Принять должность
+    send_province_money: Отправить деньги в провинцию
+    reward_legion: Наградить легион
+    send_reinforcements: Послать подкрепление
+    pay_friend_debt: Вернуть долг другу
+    marriage_negotiation: Переговоры о браке
+    thank_condolence: Поблагодарить за соболезнования
+    debt_negotiation: Переговоры о долге
+    public_sacrifice: Принести публичную жертву
+    support_law: Поддержать закон
+    threat_negotiation: Уладить угрозу
+    send_ally_help: Помочь союзнику
+    suppress_revolt: Подавить бунт
+    investigate_province: Проверить провинцию
+    investigate_denunciation: Проверить донос
+    explain_defeat: Объяснить поражение
+    estate_audit: Проверить имение
+    scandal_investigation: Расследовать скандал
+  status:
+    open: ждёт исполнения
+    done: исполнено
+    expired: срок истёк
+    cancelled: отменено
+
 letter_topic:
   letter_to_wife:
     name: Написать жене
@@ -1224,10 +1285,18 @@ archive:
     note: Наследник вступил в права.
 
 chronicle:
-  character_died: В роду умер близкий человек.
-  succession: Наследник принял дела рода.
+  character_died: "Потеря в роду: {character}."
+  succession: "Дела рода перешли к наследнику: {heir}. Прежний глава: {deceased}."
   gens_extinct: Род угас.
   law_changed: Обычай рода изменился.
+  obligation_fulfilled: "Обязательство исполнено: {obligation}."
+  obligation_expired: "Срок обязательства истёк: {obligation}."
+  action:
+    family_time: "{character}: время с семьёй проведено."
+    consult_rumors: "{character}: слухи на форуме выслушаны."
+    visit_archive: "{character}: семейный архив перечитан."
+    public_sacrifice: "{character}: публичная жертва принесена."
+    inspect_estate: "{character}: имение осмотрено."
 
 death_cause:
   old_age: старость

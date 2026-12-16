@@ -39,3 +39,10 @@ dynasty:
     bond_weight_percent: 15
     rivalry_threshold: 45
     will_cost_ap: 1
+# Obligations and verbal scales. TODO(balance): tune against 400-year campaign metrics.
+obligations:
+  complete_cost_ap: 1
+scales:
+  fama: [20, 40, 60, 80]
+  pietas: [20, 40, 60, 80]
+  reputation: [-40, -10, 10, 40]

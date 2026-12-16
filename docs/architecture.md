@@ -290,18 +290,16 @@ Claim (утверждение; может быть ложным)
 
 ```
 PlayerView
-├── meta: campaign_id, turn, date (modern + roman), life_stage
-├── character: имя, возраст, статус, здоровье/стресс (словами), черты
-├── resources: личные деньги (словесно/диапазон), доступность трат
-├── actions: доступные действия с причиной недоступности
-├── letters: очередь сообщений (максимум 5)
-├── obligations: ближайшие дедлайны
+├── meta: campaign_id, turn_index, phase, date (modern + roman), life_stage
+├── character: player_id, имя, возраст, сословие, свойства (словами)
+├── actions: действия с ценой ОД, причиной недоступности и результатом
+├── letters: очередь сообщений, ответы, темы писем
+├── obligations: обязательства со сроком и статусом
 ├── map: MapView (known provinces, perceived owners, contested, seas, routes)
-├── senate: фракции, отношения (словами), повестка
-├── army: известные армии/флоты, приказы, донесения
-├── family: род, наследники, отношения
-├── chronicle: последние события
-└── endgame: известные признаки кризиса
+├── family: род, наследники, должности, свойства, завещание, архив
+├── gens_reputation: репутация рода по группам (словами)
+├── chronicle: последние события рода
+└── endgame: известные признаки финала
 ```
 
 В инкременте 1 реализован минимальный `PlayerView`: `campaign_id`,
@@ -309,8 +307,14 @@ PlayerView
 ОД, подписи верхней панели и `MapView` из знаний активного актора. Инкремент 3
 добавил команды и журнал, инкремент 4 — `letters`, `unread_letters`, `actions`
 и `letter_topics`. Сообщения проходят через `Claim` и восприятие; UI получает
-только локализованный текст и подписи. Остальные разделы добавляются вместе с
-доменами.
+только локализованный текст и подписи.
+
+Итерация 2 MVP добавила `player_id`, `social_class_name`, `gens_reputation`,
+`obligations` (`ObligationView`), `chronicle` (`ChronicleEntryView`), свойства,
+должности и эпитеты в `FamilyMemberView` и `ActionView.result`. Уровни шкал
+считаются в application-слое по `scales` из `balance.yaml`; UI показывает
+только локализованные слова. `resources`, `senate` и `army` добавляются вместе
+с соответствующими доменами.
 
 Требования:
 
@@ -1428,7 +1432,7 @@ content/
 ### 17.2. Схемы
 
 - Pydantic v2-схемы в `src/senator_of_rome/content/schema.py`; загрузка — `loader.py`, реестр — `registry.py`, кросс-документная валидация — `validation.py`.
-- Для карты: `MapDocument`, `ProvinceSpec`, `SeaSpec`, `SeaRouteSpec`, `LandEdgeSpec`; для сценария: `ScenarioDocument`, `PowerSpec`, `ScenarioProvinceSpec`.
+- Для карты: `MapDocument`, `ProvinceSpec`, `SeaSpec`, `SeaRouteSpec`, `LandEdgeSpec`; для сценария: `ScenarioDocument`, `PowerSpec`, `ScenarioProvinceSpec`, `ScenarioMessageSpec`.
 - Для конфигурации кампании: `ManifestDocument`, `CalendarDocument`, `BalanceDocument`; проверки — `validate_manifest`, `validate_calendar`, `validate_balance`.
 - Проверки:
   - уникальность ID;
@@ -1497,7 +1501,7 @@ content/
 - Соседство по земле выводится из общих границ полигонов; `land_edges` добавляет связи, не выражаемые общей границей (например, Синай). `neighbors` в `map.yaml` обязаны совпадать с выводом.
 - Моря — логические узлы, а не полигоны. Маршрут соединяет два порта; провинция без `port_position` не может быть концом маршрута.
 - `edge: true` у Сарматии, Скифии и Месопотамии: они участвуют в симуляции, но считаются «за краем карты» для событий и вторжений.
-- `content/scenarios/start_300bc.yaml` хранит политику старта: 19 держав, `rome` — единственная playable, `independent` — специальный контроллер, `contested` — спорные провинции. Геометрия в сценарий не попадает.
+- `content/scenarios/start_300bc.yaml` хранит политику старта: 19 держав, `rome` — единственная playable, `independent` — специальный контроллер, `contested` — спорные провинции, `start_messages` — письма, которые сценарий планирует на старте. Геометрия в сценарий не попадает.
 - Проверка: `tools/content_lint.py`, `tests/content/test_map_content.py`.
 - Генерация и превью:
   - `python tools/mapgen/generate.py` — `build/mapgen/map.yaml`, `preview.png`, `preview.svg`;
@@ -2162,10 +2166,110 @@ UI:
 Не реализовано: динамические имена и суммы в текстах, конкретный
 отправитель-персонаж, тело исходящего письма, выбор получателя, денежные и
 реляционные эффекты ответов, таблица слухов, эффекты черт и эпитетов,
-`RulePatch`, женское наследование и усыновление, отображение статов,
-должностей и репутации в UI, процедурные браки и рождения, экономика,
-политика, армия, семена, NPC AI и LLM. Карта 61 провинции остаётся
+`RulePatch`, женское наследование и усыновление, процедурные браки и рождения,
+экономика, политика, армия, семена, NPC AI и LLM. Карта 61 провинции остаётся
 заглушкой.
+
+### 22.8. Текущее состояние: первый стол MVP и стартовые письма (2026-12-15)
+
+Первый игровой цикл:
+
+- `content/scenarios/start_300bc.yaml` получил блок `start_messages`: пять
+  писем в очередь на старте (`senate_summons`, `battle_victory_report`,
+  `steward_report`, `friend_debt_plea`, `scandal_rumor`) и три отложенных
+  (`province_money_request` +2 тика, `political_threat` +3, `slave_revolt` +4).
+- `ScenarioDocument.start_messages` → `ScenarioStart.messages`; фабрика
+  планирует письма через `schedule_message` и доставляет `deliver_due`, поэтому
+  старт подчиняется тем же правилам приоритета и лимита очереди, что и ходы.
+- `content_lint` проверяет, что стартовое письмо существует в реестре сообщений.
+- Новая кампания открывает стол, если есть непрочитанные письма; иначе карту.
+  На карте, столе и экране семьи показаны локализованные подсказки клавиш.
+- На столе темы писем начинаются ниже блока действий; все десять тем помещаются
+  при 0–5 действиях.
+- `content_version` остаётся `0.2.0`: смена только сценарного блока, схема
+  сейва 5 не менялась, старые сейвы остаются совместимыми.
+
+Проверки:
+
+- `python -m pytest` — 378 тестов.
+- `ruff check`, `ruff format --check`, `mypy src`.
+- `content_lint`, `check --seed 42`, `simlab check`.
+
+### 22.9. Текущее состояние: обязательства, статы и хроника (2026-12-16)
+
+Итерация 2 «Смысл и цена»:
+
+- `content/core/balance.yaml`: `obligations.complete_cost_ap: 1`,
+  `scales.fama`/`scales.pietas` (пороги 20/40/60/80) и `scales.reputation`
+  (−40/−10/10/40). Схемы — `ObligationsBalanceSpec`/`ScalesBalanceSpec`;
+  `ContentPort.obligation_rules`/`scale_rules` отдают их приложению.
+  `content_lint` проверяет порядок, границы и длину порогов.
+- `ObligationsState`: `obligation()`, `complete()`, `open_entries()`,
+  `closed_entries()`. `complete` переводит только открытое и не просроченное
+  обязательство в `done`; `due_tick == tick` ещё можно выполнить, более ранний
+  срок — `ValueError`, неизвестный ID — `KeyError`.
+- Команда `CompleteObligation` и `CompleteObligationHandler`: проверяют
+  кампанию, существование/статус/срок обязательства и ОД до любых мутаций;
+  затем списывают ОД, создают факт `obligation_fulfilled` и запись хроники
+  `chronicle.obligation_fulfilled`.
+- `PerformActionHandler` пишет хронику `action_performed` с ключом
+  `chronicle.action.<id>`; `CampaignSimulation` при `ObligationExpired` пишет
+  `chronicle.obligation_expired`. Просроченные обязательства получают статус
+  `expired`.
+- `PlayerView`: `player_id`, `social_class_name`, `gens_reputation`,
+  `obligations`, `chronicle`; `FamilyMemberView` — статус, глава рода,
+  должность, прежние должности, эпитеты, свойства и возраст смерти;
+  `ActionView.result` — локализованный итог действия.
+- Уровень шкалы — `1 + число пройденных порогов` (1..5); формы прилагательных
+  (`feminine`/`neuter`) и группы репутации (`plebs`/`senate`/`army`/`priests`)
+  заданы ключами локализации. UI не видит сырых значений.
+- UI: экран «Дела» (`O`, `Esc`, `Space`, `Enter`, `F5`/`F9`) с открытыми
+  обязательствами, кнопкой «Выполнить» и хроникой; кнопки «Дела» на карте,
+  столе и экране семьи. Карточка семьи — две колонки: данные слева, свойства,
+  репутация и сословие справа. Результат действия показывается тостом,
+  смена активного персонажа после `end_turn` — тостом о наследнике.
+- `content_version` остаётся `0.2.0`, схема сейва 5 не менялась: поля
+  обязательств, свойств и хроники уже входили в `CampaignState`. Save/load
+  сохраняет их и тот же `state_hash`.
+
+Проверки:
+
+- `python -m pytest` — 400 тестов.
+- `ruff check src tests`, `ruff format --check src tests`, `mypy src` —
+  117 файлов без ошибок.
+- `content_lint` — версия 0.2.0, schema 5, 61 провинция, 9600 тиков.
+- `check --seed 42` и `simlab check` — save/load и стабильный hash.
+
+Не реализовано: влияние свойств и репутации на проверки, эффекты выполнения
+обязательств сверх факта и хроники, женское наследование при агнатическом
+первородстве (только скелет), экономика, законы, армия, движение по карте,
+семена и LLM.
+
+### 22.10. Приёмка MVP: сквозной сценарий и чек-лист (2026-12-16)
+
+Итерация 3 зафиксировала приёмочный сценарий первого играбельного цикла:
+
+- `tests/scenario/test_mvp_acceptance.py` проходит путь игрока через
+  `PygameApp`: новая кампания и пять писем, `O` и экран «Дела» с карты и стола,
+  ответ на вызов в Сенат, выполнение обязательства кликом, действие в личной
+  фазе, четыре хода с отложенными письмами и `F5`/`F9`.
+- Проверяются: обязательство `attend_senate` закрывается и попадает в хронику,
+  действие даёт локализованный результат и запись хроники, письма приходят
+  ровно на 2-м/3-м/4-м ходу, `F5`/`F9` сохраняют обязательства, свойства,
+  репутацию и хронику с тем же `state_hash`.
+- Чек-лист, ручной прогон и список ограничений — `docs/mvp_acceptance.md`.
+
+Проверки:
+
+- `python -m pytest` — 402 теста (400 + 2 приёмочных).
+- `ruff check src tests`, `ruff format --check src tests`, `mypy src` —
+  117 файлов без ошибок.
+- `content_lint`, `check --seed 42`, `simlab check`.
+- `simlab run --seed 42 --years 400 --policy idle` завершается на 792-м тике
+  угасанием рода: в каноне нет рождений, это известное ограничение MVP.
+
+Не реализовано: процедурные браки и рождения, влияние свойств на проверки,
+экономика, законы, армия, движение по карте, семена и LLM.
 
 ---
 

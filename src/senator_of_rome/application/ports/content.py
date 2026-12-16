@@ -118,6 +118,55 @@ class InformationRules:
 
 
 @dataclass(frozen=True, slots=True)
+class ObligationRules:
+    """Obligation lifecycle coefficients loaded from ``balance.yaml``."""
+
+    complete_cost_ap: int
+
+    def __post_init__(self) -> None:
+        if isinstance(self.complete_cost_ap, bool) or not isinstance(self.complete_cost_ap, int):
+            raise TypeError("obligations.complete_cost_ap must be an int")
+        if self.complete_cost_ap < 0:
+            raise ValueError("obligations.complete_cost_ap must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class ScaleRules:
+    """Thresholds that map raw values onto five verbal levels.
+
+    ``level_for`` returns 1 for values below the first threshold and grows by
+    one for every threshold the value reaches.
+    """
+
+    fama: tuple[int, ...]
+    pietas: tuple[int, ...]
+    reputation: tuple[int, ...]
+
+    def __post_init__(self) -> None:
+        for name in ("fama", "pietas", "reputation"):
+            thresholds = tuple(getattr(self, name))
+            if not thresholds:
+                raise ValueError(f"scales.{name} must not be empty")
+            if any(isinstance(value, bool) or not isinstance(value, int) for value in thresholds):
+                raise TypeError(f"scales.{name} must contain ints")
+            if any(
+                first >= second for first, second in zip(thresholds, thresholds[1:], strict=False)
+            ):
+                raise ValueError(f"scales.{name} thresholds must be strictly increasing")
+            object.__setattr__(self, name, thresholds)
+
+    def level_for(self, scale: str, value: int) -> int:
+        """Return the 1..5 verbal level for ``value`` on ``scale``."""
+        try:
+            thresholds = getattr(self, scale)
+        except AttributeError as exc:
+            raise ValueError(f"unknown scale: {scale!r}") from exc
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError("scale value must be an int")
+        return 1 + sum(1 for threshold in thresholds if value >= threshold)
+
+
+@dataclass(frozen=True, slots=True)
 class CreateObligationEffect:
     """Create an open obligation with a relative deadline."""
 
@@ -356,6 +405,25 @@ class LetterTopicDefinition:
 
 
 @dataclass(frozen=True, slots=True)
+class ScenarioMessageStart:
+    """One content message scheduled at the start of a scenario."""
+
+    message_id: str
+    delay_ticks: int = 0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "message_id",
+            require_id(self.message_id, field="scenario.start_messages.message"),
+        )
+        if isinstance(self.delay_ticks, bool) or not isinstance(self.delay_ticks, int):
+            raise TypeError("scenario.start_messages.delay_ticks must be an int")
+        if self.delay_ticks < 0:
+            raise ValueError("scenario.start_messages.delay_ticks must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
 class ScenarioStart:
     """The starting political situation in a presentation-independent form."""
 
@@ -365,6 +433,7 @@ class ScenarioStart:
     controllers: Mapping[str, str]
     contested: tuple[str, ...]
     playable_power_id: str
+    messages: tuple[ScenarioMessageStart, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "id", ScenarioId(require_id(self.id, field="scenario.id")))
@@ -386,6 +455,11 @@ class ScenarioStart:
         }
         object.__setattr__(self, "controllers", MappingProxyType(controllers))
         object.__setattr__(self, "contested", tuple(sorted(set(self.contested))))
+        messages = tuple(self.messages)
+        for message in messages:
+            if not isinstance(message, ScenarioMessageStart):
+                raise TypeError("scenario.start_messages must contain ScenarioMessageStart values")
+        object.__setattr__(self, "messages", messages)
 
 
 @dataclass(frozen=True, slots=True)
@@ -459,6 +533,12 @@ class ContentPort(TextPort, Protocol):
 
     @property
     def dynasty_rules(self) -> DynastyRules: ...
+
+    @property
+    def obligation_rules(self) -> ObligationRules: ...
+
+    @property
+    def scale_rules(self) -> ScaleRules: ...
 
     def scenario_start(self) -> ScenarioStart: ...
 

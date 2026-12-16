@@ -39,6 +39,7 @@ def load_validated_registry(content_root: Path) -> ContentRegistry:
         registry.map,
         localization=registry.localization,
         calendar=registry.calendar_info.calendar,
+        messages=registry.messages,
     )
     validate_information(
         registry.messages,

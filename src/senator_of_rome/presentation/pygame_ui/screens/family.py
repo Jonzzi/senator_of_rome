@@ -8,6 +8,7 @@ from senator_of_rome.application.views.player_view import (
     ArchiveEntryView,
     FamilyMemberView,
 )
+from senator_of_rome.presentation.pygame_ui.hints import draw_hint
 from senator_of_rome.presentation.pygame_ui.screens.base import Screen, UiController
 from senator_of_rome.presentation.pygame_ui.text import (
     draw_text_block,
@@ -43,7 +44,7 @@ _ARCHIVE_RECT = pygame.Rect(
     _ARCHIVE_WIDTH,
     _CONTENT_HEIGHT,
 )
-_FAMILY_LIST_HEIGHT = 520
+_FAMILY_LIST_HEIGHT = 400
 _ARCHIVE_LIST_HEIGHT = 340
 _ROW_HEIGHT = 56
 _ROW_GAP = 8
@@ -51,6 +52,7 @@ _HEIR_HEIGHT = 48
 _HEIR_GAP = 8
 _TEXT_LEFT = 20
 _CLOSE_WIDTH = 180
+_OBLIGATIONS_WIDTH = 160
 
 
 def _row_rect(x: int, y: int, width: int, index: int) -> pygame.Rect:
@@ -64,6 +66,20 @@ def _row_rect(x: int, y: int, width: int, index: int) -> pygame.Rect:
 
 def _visible_rows(area_height: int, row_height: int, gap: int) -> int:
     return max(1, (area_height - 60 + gap) // (row_height + gap))
+
+
+def archive_row_label(kind_name: str, title: str) -> str:
+    """Return a row label without repeating the kind when it equals the title."""
+    if kind_name == title:
+        return title
+    return f"{kind_name} · {title}"
+
+
+def archive_meta_label(kind_name: str, title: str, date_label: str) -> str:
+    """Return the archive detail meta line, omitting a duplicate kind."""
+    if kind_name == title:
+        return date_label
+    return f"{kind_name} · {date_label}"
 
 
 class FamilyScreen(Screen):
@@ -85,6 +101,16 @@ class FamilyScreen(Screen):
             ),
             "",
             "close",
+        )
+        self._obligations_button = Button(
+            pygame.Rect(
+                SCREEN_WIDTH - MARGIN - _CLOSE_WIDTH - _PANEL_GAP - _OBLIGATIONS_WIDTH,
+                SCREEN_HEIGHT - MARGIN - BUTTON_HEIGHT,
+                _OBLIGATIONS_WIDTH,
+                BUTTON_HEIGHT,
+            ),
+            "",
+            "obligations",
         )
 
     def on_enter(self, controller: UiController) -> None:
@@ -119,6 +145,8 @@ class FamilyScreen(Screen):
     def _handle_key(self, key: int, controller: UiController) -> None:
         if key in (pygame.K_ESCAPE, pygame.K_f):
             controller.close_family()
+        elif key == pygame.K_o:
+            controller.open_obligations()
         elif key == pygame.K_F5:
             controller.quicksave()
         elif key == pygame.K_F9:
@@ -178,6 +206,19 @@ class FamilyScreen(Screen):
         self._draw_archive(surface, controller)
         self._close_button.label = controller.text("ui.family.close")
         self._close_button.draw(surface, controller.fonts, theme, self._mouse_pos)
+        self._obligations_button.label = controller.text("ui.map.obligations_empty")
+        self._obligations_button.draw(
+            surface,
+            controller.fonts,
+            theme,
+            self._mouse_pos,
+        )
+        draw_hint(
+            surface,
+            controller,
+            "ui.hint.family",
+            top=SCREEN_HEIGHT - MARGIN - BUTTON_HEIGHT + 6,
+        )
 
     def _normalise_selection(self, controller: UiController) -> None:
         view = controller.view
@@ -243,38 +284,135 @@ class FamilyScreen(Screen):
         selected_member = self._selected_member(controller)
         if selected_member is None:
             return
-        x = detail.x + 16
+        padding = 16
+        left_width = (detail.width - padding * 3) * 52 // 100
+        left_x = detail.x + padding
+        right_x = left_x + left_width + padding
+        right_width = detail.right - padding - right_x
+
         y = detail.y + 14
-        for line in wrap_text(selected_member.name, fonts.heading, detail.width - 32):
-            surface.blit(fonts.heading.render(line, True, theme.text), (x, y))
+        for line in wrap_text(selected_member.name, fonts.heading, left_width):
+            surface.blit(fonts.heading.render(line, True, theme.text), (left_x, y))
             y += fonts.heading.get_height() + 2
         y += 8
-        lines = [
-            controller.text("ui.family.sex").format(sex=selected_member.sex),
-            selected_member.age_label,
-        ]
-        if not selected_member.alive:
-            lines.append(controller.text("ui.family.dead"))
-        elif selected_member.is_active:
-            lines.append(controller.text("ui.family.active"))
-        if selected_member.traits:
-            lines.append(
-                controller.text("ui.family.traits").format(traits=", ".join(selected_member.traits))
+
+        lines: list[tuple[str, str]] = [
+            (
+                controller.text("ui.family.sex").format(sex=selected_member.sex),
+                theme.text_muted,
             )
-        else:
-            lines.append(controller.text("ui.family.no_traits"))
+        ]
+        if selected_member.status_name:
+            lines.append(
+                (
+                    controller.text("ui.family.status").format(status=selected_member.status_name),
+                    theme.text_muted,
+                )
+            )
+        if selected_member.is_head_of_gens:
+            lines.append((controller.text("ui.family.head_of_gens"), theme.accent))
+        lines.append((selected_member.age_label, theme.text_muted))
+        if not selected_member.alive:
+            lines.append((controller.text("ui.family.dead"), theme.danger))
+        elif selected_member.is_active:
+            lines.append((controller.text("ui.family.active"), theme.accent))
+        if selected_member.death_age_label is not None:
+            lines.append((selected_member.death_age_label, theme.text_muted))
+        lines.append(
+            (
+                controller.text("ui.family.office").format(office=selected_member.office_name)
+                if selected_member.office_name is not None
+                else controller.text("ui.family.no_office"),
+                theme.text_muted,
+            )
+        )
+        if selected_member.former_offices:
+            lines.append(
+                (
+                    controller.text("ui.family.former_offices").format(
+                        offices=", ".join(selected_member.former_offices)
+                    ),
+                    theme.text_muted,
+                )
+            )
+        lines.append(
+            (
+                controller.text("ui.family.epithets").format(
+                    epithets=", ".join(selected_member.epithets)
+                )
+                if selected_member.epithets
+                else controller.text("ui.family.no_epithets"),
+                theme.text_muted,
+            )
+        )
+        lines.append(
+            (
+                controller.text("ui.family.traits").format(traits=", ".join(selected_member.traits))
+                if selected_member.traits
+                else controller.text("ui.family.no_traits"),
+                theme.text_muted,
+            )
+        )
         if selected_member.father_name is not None:
             lines.append(
-                controller.text("ui.family.father").format(name=selected_member.father_name)
+                (
+                    controller.text("ui.family.father").format(name=selected_member.father_name),
+                    theme.text_muted,
+                )
             )
         if selected_member.mother_name is not None:
             lines.append(
-                controller.text("ui.family.mother").format(name=selected_member.mother_name)
+                (
+                    controller.text("ui.family.mother").format(name=selected_member.mother_name),
+                    theme.text_muted,
+                )
             )
-        for raw_line in lines:
-            for line in wrap_text(raw_line, fonts.small, detail.width - 32):
-                surface.blit(fonts.small.render(line, True, theme.text_muted), (x, y))
-                y += fonts.small.get_height() + 4
+        for raw_line, color in lines:
+            for line in wrap_text(raw_line, fonts.small, left_width):
+                surface.blit(fonts.small.render(line, True, color), (left_x, y))
+                y += fonts.small.get_height() + 3
+
+        y = detail.y + 14
+        surface.blit(
+            fonts.small.render(controller.text("ui.character.stats"), True, theme.text),
+            (right_x, y),
+        )
+        y += fonts.small.get_height() + 6
+        for stat in selected_member.stats:
+            line = controller.text("ui.stat.format").format(
+                name=stat.name,
+                value=stat.value,
+            )
+            surface.blit(fonts.small.render(line, True, theme.text_muted), (right_x, y))
+            y += fonts.small.get_height() + 3
+        y += 10
+        surface.blit(
+            fonts.small.render(
+                controller.text("ui.reputation.title"),
+                True,
+                theme.text,
+            ),
+            (right_x, y),
+        )
+        y += fonts.small.get_height() + 6
+        for reputation in controller.view.gens_reputation:
+            line = controller.text("ui.reputation.format").format(
+                group=reputation.group,
+                value=reputation.value,
+            )
+            surface.blit(fonts.small.render(line, True, theme.text_muted), (right_x, y))
+            y += fonts.small.get_height() + 3
+        if controller.view.social_class_name:
+            y += 10
+            for line in wrap_text(
+                controller.text("ui.family.social_class").format(
+                    social_class=controller.view.social_class_name
+                ),
+                fonts.small,
+                right_width,
+            ):
+                surface.blit(fonts.small.render(line, True, theme.text_muted), (right_x, y))
+                y += fonts.small.get_height() + 3
 
     def _draw_will(self, surface: pygame.Surface, controller: UiController) -> None:
         fonts = controller.fonts
@@ -391,7 +529,7 @@ class FamilyScreen(Screen):
                 _ARCHIVE_RECT.width,
                 index - self._archive_offset,
             )
-            button = Button(row, f"{entry.kind_name} · {entry.title}", entry.id)
+            button = Button(row, archive_row_label(entry.kind_name, entry.title), entry.id)
             button.draw(
                 surface,
                 fonts,
@@ -416,7 +554,11 @@ class FamilyScreen(Screen):
             surface.blit(fonts.heading.render(line, True, theme.text), (x, y))
             y += fonts.heading.get_height() + 2
         y += 6
-        meta = f"{selected_entry.kind_name} · {selected_entry.date_label}"
+        meta = archive_meta_label(
+            selected_entry.kind_name,
+            selected_entry.title,
+            selected_entry.date_label,
+        )
         surface.blit(fonts.small.render(meta, True, theme.text_muted), (x, y))
         y += fonts.small.get_height() + 8
         for line in wrap_text(selected_entry.note, fonts.small, detail.width - 32):
@@ -446,6 +588,9 @@ class FamilyScreen(Screen):
     ) -> None:
         if self._close_button.hit(position):
             controller.close_family()
+            return
+        if self._obligations_button.hit(position):
+            controller.open_obligations()
             return
 
         view = controller.view

@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
             registry.map,
             localization=registry.localization,
             calendar=registry.calendar_info.calendar,
+            messages=registry.messages,
         )
         validate_information(
             registry.messages,

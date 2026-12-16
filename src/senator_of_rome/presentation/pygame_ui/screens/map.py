@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pygame
 
+from senator_of_rome.presentation.pygame_ui.hints import draw_hint
 from senator_of_rome.presentation.pygame_ui.hit_test import province_at
 from senator_of_rome.presentation.pygame_ui.map_renderer import MapRenderer
 from senator_of_rome.presentation.pygame_ui.screens.base import Screen, UiController
@@ -35,6 +36,7 @@ _END_TURN_BUTTON_WIDTH = 200
 _MENU_BUTTON_WIDTH = 120
 _LETTERS_BUTTON_WIDTH = 200
 _FAMILY_BUTTON_WIDTH = 160
+_OBLIGATIONS_BUTTON_WIDTH = 180
 _ACTION_GAP = 12
 
 
@@ -49,6 +51,12 @@ class MapScreen(Screen):
         advance_x = end_turn_x - _ACTION_GAP - _ACTION_BUTTON_WIDTH
         letters_x = advance_x - _ACTION_GAP - _LETTERS_BUTTON_WIDTH
         family_x = letters_x - _ACTION_GAP - _FAMILY_BUTTON_WIDTH
+        obligations_x = family_x - _ACTION_GAP - _OBLIGATIONS_BUTTON_WIDTH
+        self._obligations_button = Button(
+            pygame.Rect(obligations_x, action_y, _OBLIGATIONS_BUTTON_WIDTH, BUTTON_HEIGHT),
+            "",
+            "obligations",
+        )
         self._family_button = Button(
             pygame.Rect(family_x, action_y, _FAMILY_BUTTON_WIDTH, BUTTON_HEIGHT),
             "",
@@ -148,6 +156,8 @@ class MapScreen(Screen):
             controller.open_desk()
         elif key == pygame.K_f:
             controller.open_family()
+        elif key == pygame.K_o:
+            controller.open_obligations()
         elif key == pygame.K_SPACE and view.can_advance_phase:
             controller.advance_phase()
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and view.can_end_turn:
@@ -172,6 +182,8 @@ class MapScreen(Screen):
             controller.open_desk()
         elif self._family_button.hit(position):
             controller.open_family()
+        elif self._obligations_button.hit(position):
+            controller.open_obligations()
 
     def _activate_action(self, action: str, controller: UiController) -> None:
         view = controller.view
@@ -210,6 +222,7 @@ class MapScreen(Screen):
             any(button.rect.collidepoint(position) for button in self._buttons)
             or (self._letters_button.rect.collidepoint(position))
             or self._family_button.rect.collidepoint(position)
+            or self._obligations_button.rect.collidepoint(position)
         )
 
     def draw(
@@ -237,6 +250,7 @@ class MapScreen(Screen):
         if view.campaign_finished:
             self._draw_finished(surface, controller)
             return
+        draw_hint(surface, controller, "ui.hint.map", top=TOP_BAR_HEIGHT + 10)
 
         self._buttons[0].label = controller.text("ui.action.advance_phase")
         self._buttons[1].label = controller.text("ui.action.end_turn")
@@ -249,10 +263,17 @@ class MapScreen(Screen):
             else controller.text("ui.map.desk_empty")
         )
         self._family_button.label = controller.text("ui.map.family")
+        open_obligations = sum(1 for entry in view.obligations if entry.is_open)
+        self._obligations_button.label = (
+            controller.text("ui.map.obligations").format(count=open_obligations)
+            if open_obligations
+            else controller.text("ui.map.obligations_empty")
+        )
         for button in self._buttons:
             button.draw(surface, fonts, theme, self._mouse_pos)
         self._letters_button.draw(surface, fonts, theme, self._mouse_pos)
         self._family_button.draw(surface, fonts, theme, self._mouse_pos)
+        self._obligations_button.draw(surface, fonts, theme, self._mouse_pos)
 
         if self._paused:
             self._draw_pause(surface, controller)

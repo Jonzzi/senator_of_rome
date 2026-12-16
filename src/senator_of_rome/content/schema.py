@@ -232,6 +232,18 @@ class ScenarioProvinceSpec(_StrictModel):
         return value
 
 
+class ScenarioMessageSpec(_StrictModel):
+    """A content message scheduled when the campaign starts."""
+
+    message: str
+    delay_ticks: Annotated[int, Field(ge=0)] = 0
+
+    @field_validator("message")
+    @classmethod
+    def _validate_message(cls, value: str) -> str:
+        return _validate_identifier(value)
+
+
 class ScenarioDocument(_StrictModel):
     """A starting political situation."""
 
@@ -239,6 +251,7 @@ class ScenarioDocument(_StrictModel):
     id: str
     start_tick: Annotated[int, Field(ge=0)]
     independent_color: str = Field(default="#7c7c72", pattern=_HEX_COLOR)
+    start_messages: tuple[ScenarioMessageSpec, ...] = ()
     powers: Annotated[tuple[PowerSpec, ...], Field(min_length=1)]
     provinces: Annotated[tuple[ScenarioProvinceSpec, ...], Field(min_length=1)]
 
@@ -430,6 +443,20 @@ class DynastyBalanceSpec(_StrictModel):
     succession: SuccessionBalanceSpec
 
 
+class ObligationsBalanceSpec(_StrictModel):
+    """Obligation lifecycle coefficients."""
+
+    complete_cost_ap: Annotated[int, Field(ge=0)]
+
+
+class ScalesBalanceSpec(_StrictModel):
+    """Thresholds that turn raw values into five verbal levels."""
+
+    fama: tuple[int, ...] = Field(min_length=4, max_length=4)
+    pietas: tuple[int, ...] = Field(min_length=4, max_length=4)
+    reputation: tuple[int, ...] = Field(min_length=4, max_length=4)
+
+
 class BalanceDocument(_StrictModel):
     """All balance coefficients that are safe to expose as content."""
 
@@ -437,6 +464,8 @@ class BalanceDocument(_StrictModel):
     turn: TurnBalanceSpec
     information: InformationBalanceSpec
     dynasty: DynastyBalanceSpec
+    obligations: ObligationsBalanceSpec
+    scales: ScalesBalanceSpec
 
 
 class EntityRefSpec(_StrictModel):

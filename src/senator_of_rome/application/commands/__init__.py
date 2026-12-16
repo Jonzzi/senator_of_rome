@@ -10,6 +10,7 @@ from senator_of_rome.application.commands.handlers import (
     AnswerMessageHandler,
     ArchiveMessageHandler,
     CommandHandler,
+    CompleteObligationHandler,
     EndTurnHandler,
     PerformActionHandler,
     ReadMessageHandler,
@@ -22,6 +23,7 @@ from senator_of_rome.application.commands.information import (
     ReadMessage,
     WriteLetter,
 )
+from senator_of_rome.application.commands.obligations import CompleteObligation
 from senator_of_rome.application.commands.outcome import CommandOutcome, CommandResult
 from senator_of_rome.application.commands.system import AdvancePhase, EndTurn
 
@@ -37,6 +39,8 @@ __all__ = [
     "CommandHandler",
     "CommandOutcome",
     "CommandResult",
+    "CompleteObligation",
+    "CompleteObligationHandler",
     "EndTurn",
     "EndTurnHandler",
     "PerformAction",

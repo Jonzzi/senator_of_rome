@@ -87,6 +87,45 @@ class ObligationsState:
             raise ValueError(f"duplicate obligation id: {entry.id}")
         self.entries = (*self.entries, entry)
 
+    def obligation(self, obligation_id: str) -> Obligation:
+        """Return one obligation by id or raise ``KeyError``."""
+        oid = require_id(obligation_id, field="obligations.obligation_id")
+        for entry in self.entries:
+            if entry.id == oid:
+                return entry
+        raise KeyError(f"unknown obligation: {oid}")
+
+    def complete(self, obligation_id: str, tick: Tick) -> Obligation:
+        """Mark an open, not-yet-expired obligation as done."""
+        oid = require_id(obligation_id, field="obligations.obligation_id")
+        current = require_int(tick, field="tick")
+        if current < 0:
+            raise ValueError(f"tick must be non-negative, got {current}")
+        for index, entry in enumerate(self.entries):
+            if entry.id != oid:
+                continue
+            if entry.status is not ObligationStatus.OPEN:
+                raise ValueError(f"obligation {oid} is not open: {entry.status.value}")
+            if entry.due_tick < current:
+                raise ValueError(f"obligation {oid} expired at tick {entry.due_tick}")
+            completed = Obligation(
+                id=entry.id,
+                kind=entry.kind,
+                due_tick=entry.due_tick,
+                status=ObligationStatus.DONE,
+            )
+            self.entries = self.entries[:index] + (completed,) + self.entries[index + 1 :]
+            return completed
+        raise KeyError(f"unknown obligation: {oid}")
+
+    def open_entries(self) -> tuple[Obligation, ...]:
+        """Open obligations in their original order."""
+        return tuple(entry for entry in self.entries if entry.status is ObligationStatus.OPEN)
+
+    def closed_entries(self) -> tuple[Obligation, ...]:
+        """Done, expired and cancelled obligations in their original order."""
+        return tuple(entry for entry in self.entries if entry.status is not ObligationStatus.OPEN)
+
     def expire_due(self, tick: Tick) -> tuple[Obligation, ...]:
         """Expire open obligations whose due tick has passed.
 

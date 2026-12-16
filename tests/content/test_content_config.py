@@ -14,6 +14,7 @@ from senator_of_rome.content.loader import (
     load_scenario,
 )
 from senator_of_rome.content.registry import ContentRegistry
+from senator_of_rome.content.schema import ScenarioMessageSpec
 from senator_of_rome.content.validation import (
     validate_balance,
     validate_calendar,
@@ -104,6 +105,7 @@ def test_registry_exposes_application_contract(registry: ContentRegistry) -> Non
     assert len(scenario.controllers) == 61
     assert len(scenario.contested) == 7
     assert scenario.controllers["latium"] == "rome"
+    assert scenario.messages == ()
 
 
 def test_all_content_passes_cross_document_validation(
@@ -119,6 +121,7 @@ def test_all_content_passes_cross_document_validation(
         registry.map,
         localization=registry.localization,
         calendar=registry.calendar_info.calendar,
+        messages=registry.messages,
     )
     validate_information(
         registry.messages,
@@ -143,4 +146,18 @@ def test_calendar_rejects_a_scenario_tick_outside_the_horizon(
             scenario,
             registry.map,
             calendar=registry.calendar_info.calendar,
+        )
+
+
+def test_scenario_rejects_an_unknown_start_message(
+    registry: ContentRegistry,
+) -> None:
+    scenario = registry.scenario.model_copy(
+        update={"start_messages": (ScenarioMessageSpec(message="missing_message", delay_ticks=0),)}
+    )
+    with pytest.raises(ContentError, match="unknown message"):
+        validate_scenario(
+            scenario,
+            registry.map,
+            messages=registry.messages,
         )

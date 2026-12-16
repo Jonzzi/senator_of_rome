@@ -61,6 +61,7 @@ class ActionView:
     cost_ap: int
     ap_label: str
     enabled: bool
+    result: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,8 +78,45 @@ class LetterTopicView:
 
 
 @dataclass(frozen=True, slots=True)
+class StatView:
+    """One visible capability rendered as a verbal level."""
+
+    id: str
+    name: str
+    value: str
+
+
+@dataclass(frozen=True, slots=True)
+class ReputationView:
+    """One audience's verbal opinion of the gens."""
+
+    group: str
+    value: str
+
+
+@dataclass(frozen=True, slots=True)
+class ObligationView:
+    """One scheduled obligation with its localized deadline and status."""
+
+    id: str
+    kind_name: str
+    due_label: str
+    status_name: str
+    is_open: bool
+    can_complete: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ChronicleEntryView:
+    """One chronicle record as the player perceives it."""
+
+    date_label: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class FamilyMemberView:
-    """One relative as the player knows them: name, age and visible traits."""
+    """One relative as the player knows them: identity, position and traits."""
 
     id: str
     name: str
@@ -89,6 +127,13 @@ class FamilyMemberView:
     traits: tuple[str, ...]
     father_name: str | None
     mother_name: str | None
+    status_name: str
+    is_head_of_gens: bool
+    office_name: str | None
+    former_offices: tuple[str, ...]
+    epithets: tuple[str, ...]
+    stats: tuple[StatView, ...]
+    death_age_label: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +174,7 @@ class PlayerView:
     """Everything the player-facing UI may draw for one campaign frame."""
 
     campaign_id: str
+    player_id: str
     player_name: str
     life_stage_name: str
     date: CampaignDateView
@@ -158,3 +204,7 @@ class PlayerView:
     will_ap_label: str = ""
     can_write_will: bool = False
     endgame_reason: str | None = None
+    social_class_name: str = ""
+    gens_reputation: tuple[ReputationView, ...] = ()
+    obligations: tuple[ObligationView, ...] = ()
+    chronicle: tuple[ChronicleEntryView, ...] = ()

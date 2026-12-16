@@ -16,6 +16,7 @@ from senator_of_rome.core.time import CampaignCalendar, Tick
 from senator_of_rome.domain.campaign.state import CampaignState
 from senator_of_rome.domain.dynasty.mortality import roll_deaths
 from senator_of_rome.domain.dynasty.rules import DynastyRules
+from senator_of_rome.domain.endgame.chronicle import ChronicleEntry
 from senator_of_rome.domain.obligations.events import ObligationExpired
 
 # Canonical end_turn order from docs/architecture.md section 7.2. Stages that
@@ -166,6 +167,18 @@ class CampaignSimulation:
                         ),
                     ),
                     data={"obligation_kind": event.kind},
+                )
+                context.state.chronicle.add(
+                    ChronicleEntry(
+                        tick=context.tick,
+                        event_type="obligation_expired",
+                        summary_key="chronicle.obligation_expired",
+                        data={
+                            "obligation_kind": event.kind,
+                            "obligation_id": event.obligation_id,
+                            "character_id": context.state.dynasty.active_character_id,
+                        },
+                    )
                 )
         if self._information_rules is not None:
             deliver_due(

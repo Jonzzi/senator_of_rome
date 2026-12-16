@@ -264,6 +264,10 @@ sex:
   male: мужчина
   female: женщина
 
+social_class:
+  patrician: патриции
+  plebeian: плебеи
+
 phase:
   letters:
     name: Письма
@@ -296,10 +300,17 @@ ui:
     status: "{turn}   ·   {phase}   ·   {ap}"
     identity: "{name} · {gens}"
     stage_age: "{stage} · {age}"
+  hint:
+    map: "L — письма · F — семья · O — дела · Space — фаза · Enter — конец хода · F5/F9 — сохранить/загрузить"
+    desk: "A — в архив · O — дела · Space — фаза · Enter — конец хода · Esc — назад"
+    family: "O — дела · Esc — назад"
+    obligations: "Esc — назад · Space — фаза · Enter — конец хода · F5/F9 — сохранить/загрузить"
   action:
     advance_phase: Следующая фаза
     end_turn: Конец хода
     menu: Меню
+    consult_rumors:
+      result: Слухи на форуме выслушаны.
   pause:
     title: Пауза
     resume: Продолжить
@@ -329,6 +340,7 @@ ui:
     message_archived: Письмо сохранено в архиве
     will_written: Завещание составлено
     heir_changed: Наследник вступил в права
+    obligation_completed: Обязательство исполнено
   desk:
     title: Стол сенатора
     messages: Письма
@@ -371,6 +383,69 @@ ui:
     dead: умер
     active: текущий персонаж
     close: Закрыть
+    epithets: "Прозвища: {epithets}"
+    no_epithets: Прозвищ нет
+    office: "Должность: {office}"
+    no_office: Без должности
+    status: "Положение: {status}"
+    head_of_gens: глава рода
+    law: "Закон рода: {law}"
+    death_age: "Возраст смерти: {age}"
+    social_class: "Сословие: {social_class}"
+    former_offices: "Прежние должности: {offices}"
+  character:
+    stats: Свойства
+  stat:
+    virtus: Доблесть
+    prudentia: Рассудительность
+    gratia: Влияние
+    astutia: Хитрость
+    fama: Репутация
+    pietas: Благочестие
+    format: "{name}: {value}"
+    level:
+      "1":
+        feminine: слабая
+        neuter: слабое
+      "2":
+        feminine: невысокая
+        neuter: невысокое
+      "3":
+        feminine: средняя
+        neuter: среднее
+      "4":
+        feminine: высокая
+        neuter: высокое
+      "5":
+        feminine: выдающаяся
+        neuter: выдающееся
+  death:
+    heir_male: "Дела рода принял {name}."
+    heir_female: "Дела рода приняла {name}."
+  succession:
+    title: Наследование
+    by_law: "По закону рода: {law}"
+    by_will: По завещанию
+    heir: "Наследник: {name}"
+    archive: Запись добавлена в семейный архив.
+    resentment: В роду есть недовольные решением.
+  chronicle:
+    title: Хроника рода
+    empty: Хроника пока пуста.
+    entry: "{date}: {text}"
+  reputation:
+    title: Репутация рода
+    plebs: Плебс
+    senate: Сенат
+    army: Армия
+    priests: Жрецы
+    format: "{group} — {value}"
+    value:
+      hostile: вражда
+      cold: холод
+      even: ровно
+      respect: уважение
+      reverence: почтение
   dynasty_select:
     title: Выбор династии
     subtitle: Кого вы поведёте через четыреста лет истории?
@@ -390,6 +465,16 @@ ui:
     desk: Письма ({count})
     desk_empty: Стол
     family: Семья
+    obligations: Дела ({count})
+    obligations_empty: Дела
+  obligations:
+    title: Дела рода
+    open: Открытые обязательства
+    closed: Закрытые и истёкшие
+    empty_open: Открытых обязательств нет.
+    empty_closed: Закрытых обязательств нет.
+    complete: Выполнить
+    due: "Срок: {date}"
   save:
     quicksave: Быстрое сохранение
     autosave: Автосохранение
@@ -434,6 +519,8 @@ command:
     cannot_inherit: Этот персонаж не может наследовать
     will_too_expensive: Недостаточно ОД для составления завещания
     message_not_archivable: Это письмо нельзя сохранить в архиве
+    unknown_obligation: Обязательство не найдено
+    obligation_not_open: Это обязательство уже закрыто или его срок истёк
 
 # TODO(content): placeholder correspondent, messages, actions and letter topics.
 correspondent:
@@ -514,6 +601,15 @@ action:
   consult_rumors:
     name: Расспросить о слухах
     description: Потратить время на форуме и узнать, о чём говорят люди.
+
+obligation:
+  kind:
+    thank_test_senator: Поблагодарить тестового сенатора
+  status:
+    open: ждёт исполнения
+    done: исполнено
+    expired: срок истёк
+    cancelled: отменено
 
 letter_topic:
   test_ask_harvest:
@@ -599,6 +695,11 @@ archive:
     note: Наследник вступил в права.
 
 chronicle:
-  character_died: В роду умер близкий человек.
-  succession: Наследник принял дела рода.
+  character_died: "Потеря в роду: {character}."
+  succession: "Дела рода перешли к наследнику: {heir}. Прежний глава: {deceased}."
   gens_extinct: Род угас.
+  law_changed: Обычай рода изменился.
+  obligation_fulfilled: "Обязательство исполнено: {obligation}."
+  obligation_expired: "Срок обязательства истёк: {obligation}."
+  action:
+    consult_rumors: "{character}: слухи на форуме выслушаны."

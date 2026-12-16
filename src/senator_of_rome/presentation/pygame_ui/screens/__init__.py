@@ -9,6 +9,7 @@ from senator_of_rome.presentation.pygame_ui.screens.dynasty_select import (
 )
 from senator_of_rome.presentation.pygame_ui.screens.family import FamilyScreen
 from senator_of_rome.presentation.pygame_ui.screens.map import MapScreen
+from senator_of_rome.presentation.pygame_ui.screens.obligations import ObligationsScreen
 from senator_of_rome.presentation.pygame_ui.screens.start import StartScreen
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "DynastySelectScreen",
     "FamilyScreen",
     "MapScreen",
+    "ObligationsScreen",
     "Screen",
     "StartScreen",
     "UiController",

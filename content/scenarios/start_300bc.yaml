@@ -6,6 +6,18 @@ id: start_300bc
 start_tick: 0
 independent_color: "#7c7c72"
 
+# The first desk. Five letters fill the opening queue exactly; three more
+# arrive after later turns so the world keeps writing without new canon.
+start_messages:
+  - {message: senate_summons, delay_ticks: 0}
+  - {message: battle_victory_report, delay_ticks: 0}
+  - {message: steward_report, delay_ticks: 0}
+  - {message: friend_debt_plea, delay_ticks: 0}
+  - {message: scandal_rumor, delay_ticks: 0}
+  - {message: province_money_request, delay_ticks: 2}
+  - {message: political_threat, delay_ticks: 3}
+  - {message: slave_revolt, delay_ticks: 4}
+
 powers:
   - {id: rome, government: republic, color: "#9e3a3a", playable: true}
   - {id: carthage, government: republic, color: "#6b4c8a"}

@@ -250,6 +250,7 @@ _CANONICAL_SYSTEM_FACTS = frozenset(
         "succession",
         "rivalry",
         "obligation_expired",
+        "obligation_fulfilled",
     }
 )
 
@@ -514,6 +515,7 @@ def validate_scenario(
     *,
     localization: Mapping[str, str] | None = None,
     calendar: CampaignCalendar | None = None,
+    messages: MessageDocument | None = None,
 ) -> None:
     """Raise :class:`ContentError` if a scenario disagrees with the map."""
     errors: list[str] = []
@@ -526,6 +528,12 @@ def validate_scenario(
     playable = [power.id for power in scenario.powers if power.playable]
     if len(playable) != 1:
         errors.append(f"exactly one playable power is required, got {playable}")
+
+    if messages is not None:
+        known_messages = {message.id for message in messages.messages}
+        for item in scenario.start_messages:
+            if item.message not in known_messages:
+                errors.append(f"scenario start message references unknown message {item.message!r}")
 
     province_ids = [row.id for row in scenario.provinces]
     repeated_provinces = _duplicates(province_ids)
@@ -622,6 +630,21 @@ def validate_balance(document: BalanceDocument) -> None:
     errors: list[str] = []
     if document.turn.default_life_stage not in {"childhood", "cursus", "full"}:
         errors.append("unknown default life stage")
+    if document.obligations.complete_cost_ap < 0:
+        errors.append("obligations.complete_cost_ap must be non-negative")
+    for name, minimum, maximum in (
+        ("fama", 0, 100),
+        ("pietas", 0, 100),
+        ("reputation", -100, 100),
+    ):
+        thresholds = getattr(document.scales, name)
+        if len(thresholds) != 4:
+            errors.append(f"scales.{name} must have exactly four thresholds")
+            continue
+        if any(not minimum <= threshold <= maximum for threshold in thresholds):
+            errors.append(f"scales.{name} thresholds must be in {minimum}..{maximum}")
+        if any(first >= second for first, second in zip(thresholds, thresholds[1:], strict=False)):
+            errors.append(f"scales.{name} thresholds must be strictly increasing")
     if errors:
         raise ContentError(
             "balance validation failed:\n" + "\n".join(f"- {error}" for error in errors)
@@ -669,9 +692,15 @@ def _validate_effects(
     *,
     where: str,
     message_ids: set[str],
+    localization: Mapping[str, str],
     errors: list[str],
 ) -> None:
     for index, effect in enumerate(effects):
+        if isinstance(effect, CreateObligationEffectSpec):
+            key = f"obligation.kind.{effect.kind}"
+            if key not in localization:
+                errors.append(f"{where}.effects[{index}]: missing localization key {key}")
+            continue
         if not isinstance(effect, QueueMessageEffectSpec):
             continue
         if effect.message_id not in message_ids:
@@ -714,6 +743,7 @@ def _validate_message(
             reply.effects,
             where=f"{where}.reply {reply.id}",
             message_ids=message_ids,
+            localization=localization,
             errors=errors,
         )
 
@@ -726,14 +756,19 @@ def _validate_action(
     errors: list[str],
 ) -> None:
     where = f"action {action.id}"
-    for suffix in ("name", "description"):
-        key = f"action.{action.id}.{suffix}"
+    for key in (
+        f"action.{action.id}.name",
+        f"action.{action.id}.description",
+        f"ui.action.{action.id}.result",
+        f"chronicle.action.{action.id}",
+    ):
         if key not in localization:
             errors.append(f"{where}: missing localization key {key}")
     _validate_effects(
         action.effects,
         where=where,
         message_ids=message_ids,
+        localization=localization,
         errors=errors,
     )
 

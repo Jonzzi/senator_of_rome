@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from senator_of_rome.application.commands import ArchiveMessage, WriteWill
+from senator_of_rome.application.commands import (
+    AnswerMessage,
+    ArchiveMessage,
+    CompleteObligation,
+    ReadMessage,
+    WriteWill,
+)
 from senator_of_rome.application.game_session import GameSession
 from senator_of_rome.application.resolvers.information import (
     deliver_due,
@@ -146,6 +152,24 @@ def test_family_view_lists_localized_members_and_heirs(registry: ContentRegistry
     assert manius.traits == (registry.text("trait.test_trait_cautious.name"),)
     assert manius.father_name == registry.text("character.test_char_valerius_pater.name")
     assert manius.mother_name is None
+    assert manius.status_name == registry.text("character.status.senator")
+    assert not manius.is_head_of_gens
+    assert manius.office_name is None
+    assert manius.former_offices == ()
+    assert manius.epithets == ()
+    assert manius.death_age_label is None
+    assert [stat.id for stat in manius.stats] == [
+        "virtus",
+        "prudentia",
+        "gratia",
+        "astutia",
+        "fama",
+        "pietas",
+    ]
+    assert manius.stats[0].name == registry.text("ui.stat.virtus")
+    assert manius.stats[0].value == registry.text("ui.stat.level.3.feminine")
+    assert manius.stats[2].value == registry.text("ui.stat.level.3.neuter")
+    assert members["test_char_valerius_pater"].is_head_of_gens
     assert not members["test_char_gaius"].is_active
 
     heir_ids = {option.id for option in view.heir_options}
@@ -196,6 +220,7 @@ def test_family_view_marks_dead_relatives(registry: ContentRegistry) -> None:
     members = {member.id: member for member in view.family}
 
     assert not members["test_char_servius"].alive
+    assert members["test_char_servius"].death_age_label is not None
     assert "test_char_servius" not in {option.id for option in view.heir_options}
     assert "test_char_servius" in {member.id for member in view.family}
 
@@ -221,3 +246,39 @@ def test_view_reports_the_reason_for_gens_extinction(registry: ContentRegistry) 
     assert view.endgame_reason == registry.text("ui.finished.reason_gens_extinct")
     assert not view.can_advance_phase
     assert not view.can_end_turn
+
+
+def test_view_renders_stats_reputation_obligations_and_chronicle(
+    registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(registry, campaign_seed=7)
+    message_id = _deliver_report(session, registry)
+    assert session.execute(ReadMessage(message_id)).accepted
+    assert session.execute(AnswerMessage(message_id, "thanks")).accepted
+    assert session.execute(CompleteObligation("ob_000001")).accepted
+
+    view = session.player_view()
+
+    assert view.player_id == session.state.dynasty.active_character_id
+    assert view.social_class_name == registry.text("social_class.patrician")
+    assert [reputation.group for reputation in view.gens_reputation] == [
+        registry.text("ui.reputation.plebs"),
+        registry.text("ui.reputation.senate"),
+        registry.text("ui.reputation.army"),
+        registry.text("ui.reputation.priests"),
+    ]
+    assert all(reputation.value for reputation in view.gens_reputation)
+
+    assert len(view.obligations) == 1
+    obligation = view.obligations[0]
+    assert obligation.id == "ob_000001"
+    assert obligation.kind_name == registry.text("obligation.kind.thank_test_senator")
+    assert obligation.status_name == registry.text("obligation.status.done")
+    assert not obligation.is_open
+    assert not obligation.can_complete
+
+    assert len(view.chronicle) == 1
+    assert view.chronicle[0].text == registry.text("chronicle.obligation_fulfilled").format(
+        obligation=registry.text("obligation.kind.thank_test_senator")
+    )
+    assert view.chronicle[0].date_label

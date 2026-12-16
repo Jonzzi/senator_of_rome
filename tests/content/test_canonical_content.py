@@ -15,9 +15,12 @@ from senator_of_rome.content.validation import (
     CANONICAL_REPLY_LETTERS,
     CANONICAL_SYSTEM_NOTICES,
     validate_dynasties,
+    validate_scenario,
     validate_wave0_information,
     validate_wave0_roster,
 )
+from senator_of_rome.core.serialization import state_hash
+from senator_of_rome.domain.information.messages import MessageStatus
 
 
 def test_canonical_manifest_pins_wave0_versions(canonical_registry: ContentRegistry) -> None:
@@ -145,6 +148,48 @@ def test_canonical_information_pack_passes_wave0_validation(
         canonical_registry.letters,
         localization=canonical_registry.localization,
     )
+
+
+def test_canonical_scenario_starts_with_a_living_desk(
+    canonical_registry: ContentRegistry,
+) -> None:
+    validate_scenario(
+        canonical_registry.scenario,
+        canonical_registry.map,
+        localization=canonical_registry.localization,
+        calendar=canonical_registry.calendar_info.calendar,
+        messages=canonical_registry.messages,
+    )
+
+    state = create_campaign(canonical_registry, campaign_seed=7)
+    actor = state.dynasty.active_character_id
+    messages = state.information.messages_for(actor)
+    queued = [message for message in messages if message.status is MessageStatus.QUEUED]
+    scheduled = [message for message in messages if message.status is MessageStatus.SCHEDULED]
+
+    assert [message.kind for message in queued] == [
+        "senate_summons",
+        "battle_victory_report",
+        "steward_report",
+        "friend_debt_plea",
+        "scandal_rumor",
+    ]
+    assert [(message.kind, message.deliver_tick) for message in scheduled] == [
+        ("province_money_request", 2),
+        ("political_threat", 3),
+        ("slave_revolt", 4),
+    ]
+    assert state.information.unread_count(actor) == 5
+
+
+def test_canonical_start_messages_are_deterministic(
+    canonical_registry: ContentRegistry,
+) -> None:
+    first = create_campaign(canonical_registry, campaign_seed=42)
+    second = create_campaign(canonical_registry, campaign_seed=42)
+
+    assert first == second
+    assert state_hash(first) == state_hash(second)
 
 
 def test_canonical_messages_are_twenty_incoming_ten_replies_two_notices(

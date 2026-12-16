@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from senator_of_rome.application.ports.content import ContentPort, DynastyDefinition
+from senator_of_rome.application.ports.content import (
+    ContentPort,
+    DynastyDefinition,
+    ScenarioStart,
+)
+from senator_of_rome.application.resolvers.information import deliver_due, schedule_message
 from senator_of_rome.core.ids import ScenarioId, derive_campaign_id
 from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.campaign.meta import CampaignMeta
@@ -37,6 +42,30 @@ def _select_dynasty(
     if not character.alive:
         raise ValueError(f"character {character.id!r} is not alive")
     return definition, character
+
+
+def _schedule_start_messages(
+    state: CampaignState,
+    content: ContentPort,
+    scenario: ScenarioStart,
+    actor_id: str,
+) -> None:
+    """Schedule every message the scenario starts with.
+
+    Delivery is a separate step so the initial queue follows the same
+    priority and capacity rules as every later turn.
+    """
+    for item in scenario.messages:
+        try:
+            definition = content.message_definition(item.message_id)
+        except KeyError as exc:
+            raise ValueError(f"scenario start message {item.message_id!r} is not defined") from exc
+        schedule_message(
+            state,
+            definition,
+            recipient=actor_id,
+            delay_ticks=item.delay_ticks,
+        )
 
 
 def create_campaign(
@@ -99,7 +128,7 @@ def create_campaign(
         characters={member.id: member for member in definition.characters},
     )
 
-    return CampaignState(
+    state = CampaignState(
         meta=meta,
         tick=Tick(start_tick),
         turn=TurnState(
@@ -117,3 +146,11 @@ def create_campaign(
         chronicle=ChronicleState(),
         endgame=EndgameState(),
     )
+    _schedule_start_messages(state, content, scenario, character.id)
+    deliver_due(
+        state,
+        actor_id=character.id,
+        tick=Tick(start_tick),
+        rules=content.information_rules,
+    )
+    return state

@@ -11,6 +11,7 @@ from senator_of_rome.application.commands import (
     AnswerMessage,
     ArchiveMessage,
     CommandResult,
+    CompleteObligation,
     EndTurn,
     PerformAction,
     ReadMessage,
@@ -34,6 +35,7 @@ from senator_of_rome.presentation.pygame_ui.screens import (
     DynastySelectScreen,
     FamilyScreen,
     MapScreen,
+    ObligationsScreen,
     Screen,
     StartScreen,
 )
@@ -127,6 +129,11 @@ class PygameApp:
     def can_continue(self) -> bool:
         return self._session.has_any_save()
 
+    @property
+    def screen(self) -> Screen:
+        """The active screen, exposed for smoke tests and shell introspection."""
+        return self._screen
+
     def text(self, key: str) -> str:
         return self._text.text(key)
 
@@ -154,7 +161,7 @@ class PygameApp:
         )
         self._refresh_view()
         saved = self._autosave()
-        self._show_screen(MapScreen())
+        self._show_screen(DeskScreen() if self._view.unread_letters else MapScreen())
         if saved:
             self._toast_key("ui.toast.campaign_started")
 
@@ -179,7 +186,11 @@ class PygameApp:
         self._apply_result(self._session.execute(AdvancePhase()))
 
     def end_turn(self) -> None:
-        self._apply_result(self._session.execute(EndTurn()))
+        previous_player_id = self._view.player_id
+        result = self._session.execute(EndTurn())
+        self._apply_result(result)
+        if result.accepted and result.view.player_id != previous_player_id:
+            self._toast_succession(result.view)
 
     def quicksave(self) -> None:
         try:
@@ -209,6 +220,18 @@ class PygameApp:
 
     def close_family(self) -> None:
         self._show_screen(MapScreen())
+
+    def open_obligations(self) -> None:
+        self._show_screen(ObligationsScreen())
+
+    def close_obligations(self) -> None:
+        self._show_screen(MapScreen())
+
+    def complete_obligation(self, obligation_id: str) -> None:
+        self._apply_result(
+            self._session.execute(CompleteObligation(obligation_id)),
+            success_key="ui.toast.obligation_completed",
+        )
 
     def read_message(self, message_id: str) -> None:
         self._apply_result(
@@ -241,10 +264,22 @@ class PygameApp:
         )
 
     def perform_action(self, action_id: str) -> None:
-        self._apply_result(
-            self._session.execute(PerformAction(action_id)),
-            success_key="ui.toast.action_done",
+        result = self._session.execute(PerformAction(action_id))
+        self._apply_result(result)
+        if not result.accepted or result.warning is not None:
+            return
+        message = next(
+            (
+                action.result
+                for action in result.view.actions
+                if action.id == action_id and action.result
+            ),
+            "",
         )
+        if message:
+            self._toast_message(message)
+        else:
+            self._toast_key("ui.toast.action_done")
 
     # -- Internals --------------------------------------------------------
 
@@ -285,6 +320,26 @@ class PygameApp:
         except KeyError:
             message = self._text.text("ui.error.generic")
         self._toast = Toast(message=message, kind=kind, created_ms=self._clock())
+
+    def _existing_key(self, key: str, fallback: str) -> str:
+        """Return ``key`` when localization has it, else ``fallback``."""
+        try:
+            self._text.text(key)
+        except KeyError:
+            return fallback
+        return key
+
+    def _toast_message(self, message: str, *, kind: str = "info") -> None:
+        self._toast = Toast(message=message, kind=kind, created_ms=self._clock())
+
+    def _toast_succession(self, view: PlayerView) -> None:
+        """Announce that the campaign passed to a new active character."""
+        key = self._existing_key("ui.death.heir_male", "ui.toast.heir_changed")
+        try:
+            message = self._text.text(key).format(name=view.player_name)
+        except (KeyError, IndexError, ValueError):
+            message = self._text.text("ui.toast.heir_changed")
+        self._toast = Toast(message=message, kind="info", created_ms=self._clock())
 
     def _toast_error(self, error: ErrorInfo | SaveError) -> None:
         try:
