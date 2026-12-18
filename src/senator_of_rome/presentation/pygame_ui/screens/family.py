@@ -367,6 +367,13 @@ class FamilyScreen(Screen):
                     theme.text_muted,
                 )
             )
+        if selected_member.spouse_name is not None:
+            lines.append(
+                (
+                    controller.text("ui.family.spouse").format(spouse=selected_member.spouse_name),
+                    theme.text_muted,
+                )
+            )
         for raw_line, color in lines:
             for line in wrap_text(raw_line, fonts.small, left_width):
                 surface.blit(fonts.small.render(line, True, color), (left_x, y))

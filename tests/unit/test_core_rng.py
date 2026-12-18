@@ -144,3 +144,65 @@ def test_stream_name_validation() -> None:
         service.stream("")
     with pytest.raises(ValueError):
         service.stream("bad name")
+
+
+def test_derived_stream_is_reproducible() -> None:
+    first = RngService(42).derived("demography", "birth:marriage_1:-299")
+    second = RngService(42).derived("demography", "birth:marriage_1:-299")
+
+    assert [first.randrange(10_000) for _ in range(20)] == [
+        second.randrange(10_000) for _ in range(20)
+    ]
+
+
+def test_derived_stream_is_fresh_on_every_call() -> None:
+    service = RngService(42)
+    first = service.derived("demography", "birth:marriage_1:-299")
+    expected = [first.randrange(10_000) for _ in range(10)]
+
+    second = service.derived("demography", "birth:marriage_1:-299")
+    assert second is not first
+    assert [second.randrange(10_000) for _ in range(10)] == expected
+
+
+def test_derived_stream_depends_on_seed_name_and_context() -> None:
+    def draw(seed: int, name: str, context: str) -> tuple[int, ...]:
+        stream = RngService(seed).derived(name, context)
+        return tuple(stream.randrange(10_000) for _ in range(5))
+
+    base = draw(42, "demography", "marriage:char_1:1")
+    assert draw(43, "demography", "marriage:char_1:1") != base
+    assert draw(42, "other", "marriage:char_1:1") != base
+    assert draw(42, "demography", "marriage:char_2:1") != base
+
+
+def test_derived_stream_is_not_recorded_and_keeps_snapshot_stable() -> None:
+    service = RngService(42)
+    named = service.stream("lifecycle")
+    named.randint(1, 100)
+    before_snapshot = service.snapshot()
+    before_state = named.getstate()
+
+    service.derived("demography", "birth:marriage_1:-299").randrange(10_000)
+
+    assert service.snapshot() == before_snapshot
+    assert service.stream("lifecycle").getstate() == before_state
+    assert [(record["name"], record["context"]) for record in service.snapshot()] == [
+        ("lifecycle", "")
+    ]
+
+
+def test_derived_stream_does_not_create_snapshot_entries() -> None:
+    service = RngService(1)
+    service.derived("demography", "marriage:char_1:1").randrange(10_000)
+    assert service.snapshot() == []
+
+
+def test_derived_stream_validates_name_and_context() -> None:
+    service = RngService(42)
+    with pytest.raises(ValueError):
+        service.derived("")
+    with pytest.raises(ValueError):
+        service.derived("bad name")
+    with pytest.raises(TypeError):
+        service.derived("demography", 1)  # type: ignore[arg-type]

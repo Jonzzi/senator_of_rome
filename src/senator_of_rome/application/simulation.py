@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from senator_of_rome.application.ports.content import ContentPort, InformationRules
+from senator_of_rome.application.resolvers.demography import run_demography
 from senator_of_rome.application.resolvers.information import create_fact, deliver_due
 from senator_of_rome.application.resolvers.succession import apply_death
 from senator_of_rome.core.events import DomainEvent
@@ -194,6 +195,15 @@ class CampaignSimulation:
         calendar = self._calendar
         if content is None or rules is None or calendar is None:  # pragma: no cover
             return
+        run_demography(
+            context.state,
+            tick=context.tick,
+            calendar=calendar,
+            rng=context.rng,
+            content=content,
+            rules=rules.demography,
+            life_stage=rules.life_stage,
+        )
         deaths = roll_deaths(
             context.state.dynasty,
             tick=context.tick,

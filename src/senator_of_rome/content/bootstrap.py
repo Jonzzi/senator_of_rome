@@ -12,6 +12,7 @@ from senator_of_rome.content.validation import (
     validate_information,
     validate_manifest,
     validate_map,
+    validate_names,
     validate_scenario,
 )
 
@@ -53,6 +54,11 @@ def load_validated_registry(content_root: Path) -> ContentRegistry:
         registry.traits,
         registry.laws,
         start_year=registry.calendar.start_year,
+        localization=registry.localization,
+    )
+    validate_names(
+        registry.families,
+        registry.names,
         localization=registry.localization,
     )
     return registry

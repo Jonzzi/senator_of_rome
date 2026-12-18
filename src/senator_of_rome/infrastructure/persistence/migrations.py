@@ -204,10 +204,120 @@ def _migrate_4_to_5(state: dict[str, object]) -> dict[str, object]:
     return state
 
 
+def _migrate_5_to_6(state: dict[str, object]) -> dict[str, object]:
+    """Add marriage records, sequences and procedural name keys.
+
+    Existing mutual ``spouse_id`` links become marriage records with stable
+    ``marriage_N`` ids. Pairs with a dead spouse become widowed marriages and
+    have their ``spouse_id`` cleared; a living widow keeps a ``widow`` status.
+    """
+    meta = _require_mapping(state.get("meta"), "state.meta")
+    meta["schema_version"] = 6
+    created_tick_raw = meta.get("created_tick", 0)
+    if isinstance(created_tick_raw, bool) or not isinstance(created_tick_raw, int):
+        raise MigrationError("state.meta.created_tick: expected integer")
+    created_tick = created_tick_raw
+    state["meta"] = meta
+
+    dynasty = _require_mapping(state.get("dynasty"), "state.dynasty")
+    characters = _require_mapping(dynasty.get("characters"), "state.dynasty.characters")
+    for character_id, entry in characters.items():
+        item = _require_mapping(entry, f"state.dynasty.characters.{character_id}")
+        item.setdefault("spouse_id", None)
+        item.setdefault("name_key", None)
+        characters[character_id] = item
+
+    seen: set[str] = set()
+    pairs: list[tuple[str, str]] = []
+    for character_id in sorted(characters):
+        character = _require_mapping(
+            characters[character_id],
+            f"state.dynasty.characters.{character_id}",
+        )
+        spouse_id = character.get("spouse_id")
+        if spouse_id is None or character_id in seen:
+            continue
+        if not isinstance(spouse_id, str):
+            raise MigrationError(
+                f"state.dynasty.characters.{character_id}.spouse_id: expected string or null"
+            )
+        spouse_raw = characters.get(spouse_id)
+        if spouse_raw is None:
+            raise MigrationError(
+                f"state.dynasty.characters.{character_id}.spouse_id: unknown character"
+            )
+        spouse = _require_mapping(
+            spouse_raw,
+            f"state.dynasty.characters.{spouse_id}",
+        )
+        if spouse.get("spouse_id") != character_id:
+            raise MigrationError(
+                f"spouse link between {character_id!r} and {spouse_id!r} is not mutual"
+            )
+        sex = character.get("sex")
+        spouse_sex = spouse.get("sex")
+        if sex == spouse_sex or {sex, spouse_sex} != {"male", "female"}:
+            raise MigrationError(f"spouses {character_id!r} and {spouse_id!r} must be opposite sex")
+        husband_id, wife_id = (
+            (character_id, spouse_id) if sex == "male" else (spouse_id, character_id)
+        )
+        seen.add(husband_id)
+        seen.add(wife_id)
+        pairs.append((husband_id, wife_id))
+
+    marriages: dict[str, object] = {}
+    for index, (husband_id, wife_id) in enumerate(pairs, start=1):
+        marriage_id = f"marriage_{index}"
+        husband = _require_mapping(
+            characters[husband_id],
+            f"state.dynasty.characters.{husband_id}",
+        )
+        wife = _require_mapping(
+            characters[wife_id],
+            f"state.dynasty.characters.{wife_id}",
+        )
+        both_alive = husband.get("alive") is True and wife.get("alive") is True
+        if both_alive:
+            status = "active"
+            end_tick: int | None = None
+        else:
+            status = "widowed"
+            death_ticks = [
+                value
+                for value in (husband.get("death_tick"), wife.get("death_tick"))
+                if isinstance(value, int) and not isinstance(value, bool)
+            ]
+            end_tick = max([created_tick, *death_ticks])
+            husband["spouse_id"] = None
+            wife["spouse_id"] = None
+            if wife.get("alive") is True and wife.get("status") == "wife":
+                wife["status"] = "widow"
+            characters[husband_id] = husband
+            characters[wife_id] = wife
+        marriages[marriage_id] = {
+            "id": marriage_id,
+            "husband_id": husband_id,
+            "wife_id": wife_id,
+            "start_tick": created_tick,
+            "end_tick": end_tick,
+            "status": status,
+        }
+
+    dynasty["characters"] = characters
+    dynasty["marriages"] = marriages
+    sequences = _require_mapping(dynasty.get("sequences", {}), "state.dynasty.sequences")
+    if pairs:
+        sequences["marriage"] = len(pairs)
+    dynasty["sequences"] = sequences
+    state["dynasty"] = dynasty
+    return state
+
+
 _MIGRATIONS: dict[int, Callable[[dict[str, object]], dict[str, object]]] = {
     2: _migrate_2_to_3,
     3: _migrate_3_to_4,
     4: _migrate_4_to_5,
+    5: _migrate_5_to_6,
 }
 
 

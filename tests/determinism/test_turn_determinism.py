@@ -34,8 +34,8 @@ def test_full_campaign_is_deterministic_across_a_mid_campaign_save_load(
     reference = GameSession.new(registry, campaign_seed=42)
     _run_until_tick_or_finish(reference, LAST_TICK + 1)
 
-    # Mortal characters with no births cannot fill 400 years: the run ends when
-    # the gens dies out. Determinism must hold for that ending too.
+    # With the fixture content and seed 42 the gens still dies out before the
+    # horizon. Determinism must hold for that ending too.
     assert reference.state.endgame.is_finished
     assert reference.state.endgame.is_extinct
     assert reference.state.tick < LAST_TICK

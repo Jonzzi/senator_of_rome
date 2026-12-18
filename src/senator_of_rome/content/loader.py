@@ -18,6 +18,7 @@ from senator_of_rome.content.schema import (
     ManifestDocument,
     MapDocument,
     MessageDocument,
+    NamesDocument,
     ScenarioDocument,
     TraitDocument,
 )
@@ -90,6 +91,11 @@ def load_letters(path: Path) -> LetterDocument:
 def load_families(path: Path) -> FamilyDocument:
     """Load and schema-validate ``families.yaml``."""
     return _validate_path(path, FamilyDocument, _read_yaml(path))
+
+
+def load_names(path: Path) -> NamesDocument:
+    """Load and schema-validate ``names.yaml``."""
+    return _validate_path(path, NamesDocument, _read_yaml(path))
 
 
 def load_traits(path: Path) -> TraitDocument:

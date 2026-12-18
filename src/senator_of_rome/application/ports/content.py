@@ -463,6 +463,30 @@ class ScenarioStart:
 
 
 @dataclass(frozen=True, slots=True)
+class NamePool:
+    """Localization-key suffixes for procedural names of one gens."""
+
+    gens_id: str
+    male: tuple[str, ...]
+    female: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "gens_id", require_id(self.gens_id, field="name_pool.gens_id"))
+        for name in ("male", "female"):
+            entries = tuple(getattr(self, name))
+            if not entries:
+                raise ValueError(f"name_pool.{name} must not be empty")
+            for entry in entries:
+                require_id(entry, field=f"name_pool.{name}")
+            object.__setattr__(self, name, entries)
+
+    def key_for(self, sex: str, index: int) -> str:
+        """Return the full localization key for one pool entry."""
+        entries = self.male if sex == "male" else self.female
+        return f"name.{self.gens_id}.{sex}.{entries[index % len(entries)]}"
+
+
+@dataclass(frozen=True, slots=True)
 class DynastyDefinition:
     """One playable gens and its authored starting family tree."""
 
@@ -545,6 +569,10 @@ class ContentPort(TextPort, Protocol):
     def dynasty_definitions(self) -> tuple[DynastyDefinition, ...]: ...
 
     def dynasty_definition(self, dynasty_id: str) -> DynastyDefinition: ...
+
+    def name_pool(self, gens_id: str) -> NamePool: ...
+
+    def trait_ids(self) -> tuple[str, ...]: ...
 
     def message_definition(self, message_id: str) -> MessageDefinition: ...
 

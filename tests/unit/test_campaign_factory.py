@@ -5,6 +5,8 @@ import pytest
 from senator_of_rome.application.campaign_factory import create_campaign
 from senator_of_rome.content.registry import ContentRegistry
 from senator_of_rome.core.ids import derive_campaign_id
+from senator_of_rome.domain.dynasty.character import CharacterStatus
+from senator_of_rome.domain.dynasty.marriage import MarriageStatus
 from senator_of_rome.domain.time.turn import Phase
 
 
@@ -20,7 +22,7 @@ def test_new_campaign_is_built_from_content(registry: ContentRegistry) -> None:
     assert state.meta.campaign_seed == 7
     assert state.meta.scenario_id == "start_300bc"
     assert state.meta.content_version == "0.1.0"
-    assert state.meta.schema_version == 5
+    assert state.meta.schema_version == 6
     assert state.meta.created_tick == 0
 
     assert state.tick == 0
@@ -101,3 +103,71 @@ def test_campaign_can_start_with_a_chosen_dynasty_and_character(
             dynasty_id="test_gens_cornelia",
             character_id="test_char_manius",
         )
+
+
+def test_fixture_campaign_instantiates_every_gens_without_starting_marriages(
+    registry: ContentRegistry,
+) -> None:
+    state = create_campaign(registry, campaign_seed=7)
+
+    assert list(state.dynasty.gens) == ["test_gens_valeria", "test_gens_cornelia"]
+    assert len(state.dynasty.characters) == 14
+    assert state.dynasty.marriages == {}
+    assert state.dynasty.sequences == {}
+    assert all(
+        sum(1 for member in state.dynasty.members_of(gens_id) if member.head_of_gens) == 1
+        for gens_id in state.dynasty.gens
+    )
+
+
+def test_canonical_campaign_builds_all_seven_gentes_and_starting_marriages(
+    canonical_registry: ContentRegistry,
+) -> None:
+    state = create_campaign(canonical_registry, campaign_seed=7)
+
+    assert len(state.dynasty.gens) == 7
+    assert len(state.dynasty.characters) == 35
+    assert state.meta.created_tick == 0
+    assert state.tick == 0
+    assert sorted(state.dynasty.marriages) == [f"marriage_{index}" for index in range(1, 8)]
+    assert state.dynasty.sequences == {"marriage": 7}
+
+    for gens_id in state.dynasty.gens:
+        heads = [member.id for member in state.dynasty.members_of(gens_id) if member.head_of_gens]
+        assert len(heads) == 1
+
+    for marriage in state.dynasty.marriages.values():
+        husband = state.dynasty.character(marriage.husband_id)
+        wife = state.dynasty.character(marriage.wife_id)
+        assert marriage.status is MarriageStatus.ACTIVE
+        assert marriage.start_tick == 0
+        assert husband.sex.value == "male"
+        assert wife.sex.value == "female"
+        assert husband.gens_id == wife.gens_id
+        assert husband.spouse_id == wife.id
+        assert wife.spouse_id == husband.id
+        assert wife.status is CharacterStatus.WIFE
+        assert wife.natal_gens_id is not None
+        assert wife.natal_gens_id != wife.gens_id
+        assert state.dynasty.active_marriage_of(husband.id) is marriage
+        assert state.dynasty.active_marriage_of(wife.id) is marriage
+
+
+def test_canonical_dynasty_selection_keeps_all_gentes_in_state(
+    canonical_registry: ContentRegistry,
+) -> None:
+    default_state = create_campaign(canonical_registry, campaign_seed=7)
+    selected = create_campaign(
+        canonical_registry,
+        campaign_seed=7,
+        dynasty_id="gens_cornelia",
+        character_id="char_lucius_cornelius_scipio_barbatus",
+    )
+
+    assert selected.dynasty.active_character_id == "char_lucius_cornelius_scipio_barbatus"
+    assert selected.dynasty.active_gens.id == "gens_cornelia"
+    assert list(selected.dynasty.gens) == list(default_state.dynasty.gens)
+    assert len(selected.dynasty.gens) == 7
+    assert set(selected.dynasty.characters) == set(default_state.dynasty.characters)
+    assert selected.dynasty.marriages == default_state.dynasty.marriages
+    assert selected.dynasty.sequences == {"marriage": 7}

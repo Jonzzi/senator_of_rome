@@ -136,7 +136,7 @@ def _run(
     dynasty_id: str | None,
     character_id: str | None,
 ) -> int:
-    if policy != "idle":
+    if policy not in ("idle", "dynasty"):
         print(f"unsupported policy: {policy}")
         return 2
     if years < 1:
@@ -185,6 +185,15 @@ def _run(
         f"finished: {'yes' if state.endgame.is_finished else 'no'}"
         + ("" if finished_tick is None else f" at tick {finished_tick}")
     )
+    living = sum(1 for character in state.dynasty.characters.values() if character.alive)
+    active_living = sum(
+        1 for character in state.dynasty.living_members_of(state.dynasty.active_gens.id)
+    )
+    print(
+        f"dynasty: {len(state.dynasty.gens)} gentes, {living} living, "
+        f"active_gens_living={active_living}"
+    )
+    print(f"gens_extinct: {'yes' if state.endgame.is_extinct else 'no'}")
     print(f"journal: {len(session.journal)} entries")
     print(f"hash: {session.state_hash()}")
 
@@ -216,7 +225,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_parser.add_argument("--content", type=Path, default=None)
     run_parser.add_argument("--seed", type=int, default=1)
     run_parser.add_argument("--years", type=int, default=400)
-    run_parser.add_argument("--policy", choices=("idle",), default="idle")
+    run_parser.add_argument("--policy", choices=("idle", "dynasty"), default="idle")
     run_parser.add_argument("--dynasty", default=None)
     run_parser.add_argument("--character", default=None)
     run_parser.add_argument("--save-dir", type=Path, default=None)

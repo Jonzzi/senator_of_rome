@@ -25,7 +25,7 @@ from senator_of_rome.domain.information.messages import MessageStatus
 
 def test_canonical_manifest_pins_wave0_versions(canonical_registry: ContentRegistry) -> None:
     assert canonical_registry.content_version == "0.2.0"
-    assert canonical_registry.schema_version == 5
+    assert canonical_registry.schema_version == 6
 
 
 def test_canonical_families_have_seven_gentes_and_thirty_five_characters(

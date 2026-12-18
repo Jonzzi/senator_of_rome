@@ -88,12 +88,75 @@ class SuccessionRules:
 
 
 @dataclass(frozen=True, slots=True)
+class DemographyRules:
+    """Marriage, fertility and naming coefficients for procedural demography.
+
+    Probabilities are integer parts per ten thousand, matching the mortality
+    rules and keeping the simulation free of floating-point rounding.
+    """
+
+    male_marriage_age: int
+    female_marriage_age: int
+    max_fertility_age: int
+    max_active_marriages_per_gens: int
+    marriage_chance_per_10000: int
+    birth_chance_per_10000: int
+    max_children_per_marriage: int
+    min_birth_spacing_years: int
+    male_birth_per_10000: int
+    max_spouse_age_gap: int
+    external_bride_min_age: int
+    external_bride_max_age: int
+    trait_count_max: int
+
+    def __post_init__(self) -> None:
+        for name in (
+            "male_marriage_age",
+            "female_marriage_age",
+            "max_fertility_age",
+            "max_active_marriages_per_gens",
+            "marriage_chance_per_10000",
+            "birth_chance_per_10000",
+            "max_children_per_marriage",
+            "min_birth_spacing_years",
+            "male_birth_per_10000",
+            "max_spouse_age_gap",
+            "external_bride_min_age",
+            "external_bride_max_age",
+            "trait_count_max",
+        ):
+            value = require_int(getattr(self, name), field=f"demography.{name}")
+            if value < 0:
+                raise ValueError(f"demography.{name} must be non-negative, got {value}")
+        if self.max_fertility_age < self.female_marriage_age:
+            raise ValueError("demography.max_fertility_age must not be below female_marriage_age")
+        if self.max_active_marriages_per_gens < 1:
+            raise ValueError("demography.max_active_marriages_per_gens must be positive")
+        if self.max_children_per_marriage < 1:
+            raise ValueError("demography.max_children_per_marriage must be positive")
+        for name in (
+            "marriage_chance_per_10000",
+            "birth_chance_per_10000",
+            "male_birth_per_10000",
+        ):
+            if getattr(self, name) > 10_000:
+                raise ValueError(f"demography.{name} must not exceed 10000")
+        if self.external_bride_min_age > self.external_bride_max_age:
+            raise ValueError("demography.external_bride_min_age exceeds external_bride_max_age")
+        if self.external_bride_min_age < self.female_marriage_age:
+            raise ValueError(
+                "demography.external_bride_min_age must not be below female_marriage_age"
+            )
+
+
+@dataclass(frozen=True, slots=True)
 class DynastyRules:
-    """All dynasty coefficients: life phases, mortality and succession."""
+    """All dynasty coefficients: life phases, mortality, succession and demography."""
 
     life_stage: LifeStagePolicy
     mortality: MortalityRules
     succession: SuccessionRules
+    demography: DemographyRules
 
     def __post_init__(self) -> None:
         if not isinstance(self.life_stage, LifeStagePolicy):
@@ -102,3 +165,5 @@ class DynastyRules:
             raise TypeError("dynasty.mortality must be MortalityRules")
         if not isinstance(self.succession, SuccessionRules):
             raise TypeError("dynasty.succession must be SuccessionRules")
+        if not isinstance(self.demography, DemographyRules):
+            raise TypeError("dynasty.demography must be DemographyRules")

@@ -32,6 +32,7 @@ from senator_of_rome.domain.dynasty.character import (
     Sex,
 )
 from senator_of_rome.domain.dynasty.gens import Gens, Reputation, SocialClass
+from senator_of_rome.domain.dynasty.marriage import Marriage, MarriageStatus
 from senator_of_rome.domain.dynasty.rivalry import Rivalry
 from senator_of_rome.domain.dynasty.state import DynastyState
 from senator_of_rome.domain.dynasty.will import Will
@@ -439,6 +440,7 @@ def _decode_character(value: object, field: str) -> Character:
     office = _optional_string(data, "office", field)
     status = _optional_string(data, "status", field)
     death_tick = _optional_integer(data, "death_tick", field)
+    name_key = _optional_string(data, "name_key", field)
     return Character(
         id=CharacterId(_string(data, "id", field)),
         gens_id=GensId(_string(data, "gens_id", field)),
@@ -465,6 +467,20 @@ def _decode_character(value: object, field: str) -> Character:
         spouse_id=None if spouse is None else CharacterId(spouse),
         alive=_boolean(data, "alive", field),
         death_tick=None if death_tick is None else Tick(death_tick),
+        name_key=name_key,
+    )
+
+
+def _decode_marriage(value: object, field: str) -> Marriage:
+    data = _mapping(value, field)
+    end_tick = _optional_integer(data, "end_tick", field)
+    return Marriage(
+        id=_string(data, "id", field),
+        husband_id=CharacterId(_string(data, "husband_id", field)),
+        wife_id=CharacterId(_string(data, "wife_id", field)),
+        start_tick=Tick(_integer(data, "start_tick", field)),
+        end_tick=None if end_tick is None else Tick(end_tick),
+        status=MarriageStatus(_string(data, "status", field)),
     )
 
 
@@ -515,6 +531,12 @@ def _decode_dynasty(value: object) -> DynastyState:
             "state.dynasty.rivalries",
             _decode_rivalry,
         ),
+        marriages=_decode_entity_map(
+            _required(data, "marriages", "state.dynasty"),
+            "state.dynasty.marriages",
+            _decode_marriage,
+        ),
+        sequences=_integer_mapping(data, "sequences", "state.dynasty"),
     )
 
 

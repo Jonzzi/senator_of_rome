@@ -30,12 +30,13 @@ from senator_of_rome.domain.dynasty.life_stage import LifeStage
 def test_manifest_pins_versions_and_lists_loaded_files(canonical_content_root: Path) -> None:
     manifest = load_manifest(canonical_content_root / "manifest.yaml")
     assert manifest.content_version == "0.2.0"
-    assert manifest.schema_version == 5
+    assert manifest.schema_version == 6
     assert {
         "core/calendar.yaml",
         "core/balance.yaml",
         "core/map.yaml",
         "core/families.yaml",
+        "core/names.yaml",
         "core/traits.yaml",
         "core/laws.yaml",
         "scenarios/start_300bc.yaml",
@@ -82,7 +83,7 @@ def test_balance_defines_turn_coefficients(content_root: Path) -> None:
 
 def test_registry_exposes_application_contract(registry: ContentRegistry) -> None:
     assert registry.content_version == "0.1.0"
-    assert registry.schema_version == 5
+    assert registry.schema_version == 6
 
     calendar_info = registry.calendar_info
     assert calendar_info.calendar.total_ticks == 9600

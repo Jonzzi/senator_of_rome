@@ -24,6 +24,7 @@ from senator_of_rome.content.validation import (  # noqa: E402
     validate_information,
     validate_manifest,
     validate_map,
+    validate_names,
     validate_scenario,
     validate_wave0_information,
     validate_wave0_roster,
@@ -60,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
             registry.traits,
             registry.laws,
             start_year=registry.calendar.start_year,
+            localization=registry.localization,
+        )
+        validate_names(
+            registry.families,
+            registry.names,
             localization=registry.localization,
         )
         validate_wave0_roster(registry.families)

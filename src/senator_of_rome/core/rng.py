@@ -89,6 +89,18 @@ class RngService:
         self._streams[key] = created
         return created
 
+    def derived(self, name: str, context: str = "") -> random.Random:
+        """Return a fresh stream seeded from ``name`` and ``context``.
+
+        Unlike :meth:`stream`, a derived stream is not stored in the snapshot.
+        Use it for one-shot or context-isolated rolls (for example, an annual
+        check with the year in the context) so campaign state does not grow
+        with every entity ever simulated.
+        """
+        stream_name = _require_stream_name(name, field="name")
+        stream_context = require_str(context, field="context", allow_empty=True)
+        return random.Random(derive_stream_seed(self._campaign_seed, stream_name, stream_context))
+
     def snapshot(self) -> list[RngStreamState]:
         """Return a sorted JSON-ready snapshot of all active streams."""
         records: list[RngStreamState] = []

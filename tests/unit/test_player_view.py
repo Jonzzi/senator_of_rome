@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from senator_of_rome.application.commands import (
     AnswerMessage,
     ArchiveMessage,
@@ -14,6 +16,16 @@ from senator_of_rome.application.resolvers.information import (
 )
 from senator_of_rome.application.resolvers.succession import apply_death
 from senator_of_rome.content.registry import ContentRegistry
+from senator_of_rome.core.ids import CharacterId, GensId
+from senator_of_rome.core.time import Tick
+from senator_of_rome.domain.dynasty.birth import BirthDate
+from senator_of_rome.domain.dynasty.character import (
+    Character,
+    CharacterStatus,
+    Sex,
+)
+from senator_of_rome.domain.dynasty.marriage import MarriageStatus
+from senator_of_rome.domain.endgame.chronicle import ChronicleEntry
 from senator_of_rome.domain.time.turn import Phase
 
 
@@ -282,3 +294,268 @@ def test_view_renders_stats_reputation_obligations_and_chronicle(
         obligation=registry.text("obligation.kind.thank_test_senator")
     )
     assert view.chronicle[0].date_label
+
+
+def test_canonical_family_view_shows_spouses_and_procedural_names(
+    canonical_registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(canonical_registry, campaign_seed=7)
+    state = session.state
+    fallback = Character(
+        id=CharacterId("char_procedural_fallback"),
+        gens_id=GensId("gens_claudia"),
+        birth=BirthDate(year=-320, month=1, half=0),
+        sex=Sex.MALE,
+        status=CharacterStatus.EQUESTRIAN,
+        name_key="name.gens_claudia.male.missing",
+    )
+    state.dynasty.add_character(fallback)
+
+    view = session.player_view()
+    members = {member.id: member for member in view.family}
+
+    appius = members["char_appius_claudius_caecus"]
+    fabia_view = members["char_fabia_claudia"]
+    assert appius.spouse_name == canonical_registry.text("character.char_fabia_claudia.name")
+    assert fabia_view.spouse_name == canonical_registry.text(
+        "character.char_appius_claudius_caecus.name"
+    )
+    assert fabia_view.status_name == canonical_registry.text("character.status.wife")
+    assert fabia_view.spouse_name is not None
+    assert members["char_procedural_fallback"].name == "char_procedural_fallback"
+
+
+def test_procedural_character_with_name_key_is_rendered_from_localization(
+    canonical_registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(canonical_registry, campaign_seed=7)
+    state = session.state
+    fabia = state.dynasty.character("char_fabia_claudia")
+    state.dynasty.replace_character(replace(fabia, name_key="name.gens_claudia.female.prima"))
+
+    view = session.player_view()
+    members = {member.id: member for member in view.family}
+
+    assert members["char_fabia_claudia"].name == canonical_registry.text(
+        "name.gens_claudia.female.prima"
+    )
+    assert members["char_appius_claudius_caecus"].spouse_name == canonical_registry.text(
+        "name.gens_claudia.female.prima"
+    )
+
+
+def test_inactive_gens_death_is_hidden_from_the_active_chronicle(
+    canonical_registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(canonical_registry, campaign_seed=7)
+    state = session.state
+    facts_before = len(state.information.facts)
+    messages_before = len(state.information.messages)
+
+    apply_death(
+        state,
+        "char_lucius_cornelius_scipio_barbatus",
+        tick=state.tick,
+        content=canonical_registry,
+        succession_rules=canonical_registry.dynasty_rules.succession,
+    )
+
+    dynasty = state.dynasty
+    assert len(state.information.facts) == facts_before
+    assert len(state.information.messages) == messages_before
+    assert all(fact.kind != "character_died" for fact in state.information.facts.values())
+    assert all(message.kind != "kin_death_notice" for message in state.information.messages)
+    assert len(state.chronicle.entries) == 1
+    entry = state.chronicle.entries[0]
+    assert entry.event_type == "character_died"
+    assert entry.data.get("gens_id") == "gens_cornelia"
+
+    marriage = next(
+        item
+        for item in dynasty.marriages.values()
+        if item.husband_id == "char_lucius_cornelius_scipio_barbatus"
+    )
+    assert marriage.status is MarriageStatus.WIDOWED
+    assert marriage.end_tick == state.tick
+    assert dynasty.character("char_lucius_cornelius_scipio_barbatus").spouse_id is None
+    widow = dynasty.character("char_aemilia_cornelia")
+    assert widow.status is CharacterStatus.WIDOW
+    assert widow.spouse_id is None
+    assert not dynasty.character("char_lucius_cornelius_scipio_barbatus").head_of_gens
+    heads = [member.id for member in dynasty.members_of("gens_cornelia") if member.head_of_gens]
+    assert heads == ["char_gnaeus_cornelius"]
+    assert heads[0] != "char_lucius_cornelius_scipio_barbatus"
+
+    view = session.player_view()
+    assert view.chronicle == ()
+
+
+def test_active_death_shows_the_widow_and_succession_in_the_family_view(
+    canonical_registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(
+        canonical_registry,
+        campaign_seed=7,
+        dynasty_id="gens_cornelia",
+        character_id="char_lucius_cornelius_scipio_barbatus",
+    )
+    state = session.state
+
+    apply_death(
+        state,
+        "char_lucius_cornelius_scipio_barbatus",
+        tick=state.tick,
+        content=canonical_registry,
+        succession_rules=canonical_registry.dynasty_rules.succession,
+    )
+
+    assert state.dynasty.active_character_id == "char_publius_cornelius"
+    dynasty = state.dynasty
+    marriage = next(
+        item for item in dynasty.marriages.values() if item.wife_id == "char_aemilia_cornelia"
+    )
+    assert marriage.status is MarriageStatus.WIDOWED
+    assert dynasty.character("char_aemilia_cornelia").status is CharacterStatus.WIDOW
+
+    view = session.player_view()
+    members = {member.id: member for member in view.family}
+    widow = members["char_aemilia_cornelia"]
+    assert widow.status_name == canonical_registry.text("character.status.widow")
+    assert widow.spouse_name is None
+    assert members["char_lucius_cornelius_scipio_barbatus"].spouse_name is None
+    assert not members["char_lucius_cornelius_scipio_barbatus"].alive
+
+    death_text = canonical_registry.text("chronicle.character_died").format(
+        character=canonical_registry.text("character.char_lucius_cornelius_scipio_barbatus.name")
+    )
+    succession_text = canonical_registry.text("chronicle.succession").format(
+        heir=canonical_registry.text("character.char_publius_cornelius.name"),
+        deceased=canonical_registry.text("character.char_lucius_cornelius_scipio_barbatus.name"),
+    )
+    assert [entry.text for entry in view.chronicle] == [succession_text, death_text]
+
+
+def test_chronicle_filters_by_active_gens_before_applying_the_limit(
+    canonical_registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(canonical_registry, campaign_seed=7)
+    state = session.state
+    character_ids = sorted(state.dynasty.characters)
+    active_ids = character_ids[:21]
+    foreign_id = character_ids[-1]
+    birth_template = canonical_registry.text("chronicle.birth")
+
+    def birth_text(character_id: str) -> str:
+        return birth_template.format(
+            character=canonical_registry.text(f"character.{character_id}.name")
+        )
+
+    for index in range(5):
+        state.chronicle.add(
+            ChronicleEntry(
+                tick=Tick(index),
+                event_type="birth",
+                summary_key="chronicle.birth",
+                data={
+                    "character_id": foreign_id,
+                    "gens_id": "gens_cornelia",
+                },
+            )
+        )
+    for offset, character_id in enumerate(active_ids):
+        state.chronicle.add(
+            ChronicleEntry(
+                tick=Tick(5 + offset),
+                event_type="birth",
+                summary_key="chronicle.birth",
+                data={
+                    "character_id": character_id,
+                    "gens_id": "gens_claudia",
+                },
+            )
+        )
+    state.chronicle.add(
+        ChronicleEntry(
+            tick=Tick(26),
+            event_type="law_changed",
+            summary_key="chronicle.law_changed",
+            data={"legacy": True},
+        )
+    )
+    for index in range(5):
+        state.chronicle.add(
+            ChronicleEntry(
+                tick=Tick(27 + index),
+                event_type="birth",
+                summary_key="chronicle.birth",
+                data={
+                    "character_id": foreign_id,
+                    "gens_id": "gens_cornelia",
+                },
+            )
+        )
+
+    view = session.player_view()
+    texts = [entry.text for entry in view.chronicle]
+
+    assert len(texts) == 20
+    assert texts[0] == canonical_registry.text("chronicle.law_changed")
+    assert texts[1:] == [birth_text(character_id) for character_id in reversed(active_ids[2:])]
+    assert birth_text(foreign_id) not in texts
+    assert birth_text(active_ids[0]) not in texts
+    assert birth_text(active_ids[1]) not in texts
+
+
+def test_chronicle_renders_localized_births_and_marriages(
+    canonical_registry: ContentRegistry,
+) -> None:
+    session = GameSession.new(canonical_registry, campaign_seed=7)
+    state = session.state
+    baby = Character(
+        id=CharacterId("char_baby_view"),
+        gens_id=GensId("gens_claudia"),
+        birth=BirthDate(year=-300, month=1, half=0),
+        sex=Sex.FEMALE,
+        status=CharacterStatus.CHILD,
+        mother_id=CharacterId("char_fabia_claudia"),
+        father_id=CharacterId("char_appius_claudius_caecus"),
+        name_key="name.gens_claudia.female.prima",
+    )
+    state.dynasty.add_character(baby)
+    state.chronicle.add(
+        ChronicleEntry(
+            tick=Tick(0),
+            event_type="birth",
+            summary_key="chronicle.birth",
+            data={
+                "character_id": "char_baby_view",
+                "gens_id": "gens_claudia",
+                "mother_id": "char_fabia_claudia",
+                "father_id": "char_appius_claudius_caecus",
+            },
+        )
+    )
+    state.chronicle.add(
+        ChronicleEntry(
+            tick=Tick(0),
+            event_type="marriage",
+            summary_key="chronicle.marriage",
+            data={
+                "marriage_id": "marriage_2",
+                "gens_id": "gens_claudia",
+                "husband_id": "char_appius_claudius_caecus",
+                "wife_id": "char_fabia_claudia",
+            },
+        )
+    )
+
+    view = session.player_view()
+
+    expected_birth = canonical_registry.text("chronicle.birth").format(
+        character=canonical_registry.text("name.gens_claudia.female.prima")
+    )
+    expected_marriage = canonical_registry.text("chronicle.marriage").format(
+        husband=canonical_registry.text("character.char_appius_claudius_caecus.name"),
+        wife=canonical_registry.text("character.char_fabia_claudia.name"),
+    )
+    assert [entry.text for entry in view.chronicle] == [expected_marriage, expected_birth]

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from senator_of_rome.core._validation import require_int
-from senator_of_rome.core.ids import CharacterId, GensId, require_id
+from senator_of_rome.core.ids import CharacterId, GensId, require_id, require_loc_key
 from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.dynasty.birth import BirthDate
 
@@ -28,6 +28,7 @@ class CharacterStatus(StrEnum):
     SENATOR = "senator"
     EQUESTRIAN = "equestrian"
     WIFE = "wife"
+    WIDOW = "widow"
     DAUGHTER = "daughter"
     CHILD = "child"
 
@@ -101,6 +102,7 @@ class Character:
     spouse_id: CharacterId | None = None
     alive: bool = True
     death_tick: Tick | None = None
+    name_key: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "id", CharacterId(require_id(self.id, field="character.id")))
@@ -111,6 +113,12 @@ class Character:
         )
         if not isinstance(self.birth, BirthDate):
             raise TypeError("character.birth must be a BirthDate")
+        if self.name_key is not None:
+            object.__setattr__(
+                self,
+                "name_key",
+                require_loc_key(self.name_key, field="character.name_key"),
+            )
         if not isinstance(self.sex, Sex):
             raise TypeError("character.sex must be a Sex")
         if not isinstance(self.personality, Personality):
@@ -120,10 +128,10 @@ class Character:
         if self.status is not None and not isinstance(self.status, CharacterStatus):
             raise TypeError("character.status must be a CharacterStatus or None")
         if (
-            self.status in (CharacterStatus.WIFE, CharacterStatus.DAUGHTER)
+            self.status in (CharacterStatus.WIFE, CharacterStatus.WIDOW, CharacterStatus.DAUGHTER)
             and self.sex is not Sex.FEMALE
         ):
-            raise ValueError("wife and daughter statuses require a female character")
+            raise ValueError("wife, widow and daughter statuses require a female character")
         if self.status in (CharacterStatus.SENATOR, CharacterStatus.EQUESTRIAN) and (
             self.sex is not Sex.MALE
         ):

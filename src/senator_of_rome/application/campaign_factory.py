@@ -13,6 +13,7 @@ from senator_of_rome.core.time import Tick
 from senator_of_rome.domain.campaign.meta import CampaignMeta
 from senator_of_rome.domain.campaign.state import CampaignState
 from senator_of_rome.domain.dynasty.character import Character
+from senator_of_rome.domain.dynasty.gens import Gens
 from senator_of_rome.domain.dynasty.state import DynastyState
 from senator_of_rome.domain.endgame.chronicle import ChronicleState
 from senator_of_rome.domain.endgame.state import EndgameState
@@ -23,25 +24,56 @@ from senator_of_rome.domain.world.state import WorldState
 
 
 def _select_dynasty(
-    content: ContentPort,
+    definitions: tuple[DynastyDefinition, ...],
     dynasty_id: str | None,
     character_id: str | None,
 ) -> tuple[DynastyDefinition, Character]:
-    definitions = content.dynasty_definitions()
     if not definitions:
         raise ValueError("content defines no playable dynasties")
-    definition = definitions[0] if dynasty_id is None else content.dynasty_definition(dynasty_id)
+    if dynasty_id is None:
+        definition = definitions[0]
+    else:
+        matches = [item for item in definitions if item.id == dynasty_id]
+        if not matches:
+            raise ValueError(f"unknown dynasty: {dynasty_id!r}")
+        definition = matches[0]
 
     if character_id is None:
         character = definition.start_character()
     else:
-        matches = [item for item in definition.characters if item.id == character_id]
-        if not matches:
+        candidates = [item for item in definition.characters if item.id == character_id]
+        if not candidates:
             raise ValueError(f"character {character_id!r} is not in dynasty {definition.id!r}")
-        character = matches[0]
+        character = candidates[0]
     if not character.alive:
         raise ValueError(f"character {character.id!r} is not alive")
     return definition, character
+
+
+def _starting_marriages(dynasty: DynastyState, start_tick: Tick) -> None:
+    """Create active marriage records from mutual spouse links in content."""
+    seen: set[str] = set()
+    for character_id in sorted(dynasty.characters):
+        character = dynasty.characters[character_id]
+        spouse_id = character.spouse_id
+        if spouse_id is None or character.id in seen:
+            continue
+        spouse = dynasty.characters.get(spouse_id)
+        if spouse is None:
+            raise ValueError(f"character {character.id!r} references unknown spouse {spouse_id!r}")
+        if spouse.spouse_id != character.id:
+            raise ValueError(
+                f"spouse link between {character.id!r} and {spouse_id!r} is not mutual"
+            )
+        if character.is_male and not spouse.is_male:
+            husband, wife = character, spouse
+        elif spouse.is_male and not character.is_male:
+            husband, wife = spouse, character
+        else:
+            raise ValueError(f"spouses {character.id!r} and {spouse_id!r} must be opposite sex")
+        seen.add(husband.id)
+        seen.add(wife.id)
+        dynasty.add_marriage(husband.id, wife.id, start_tick)
 
 
 def _schedule_start_messages(
@@ -86,7 +118,8 @@ def create_campaign(
     start_tick = calendar.require_tick(scenario.start_tick)
     rules = content.turn_rules
     dynasty_rules = content.dynasty_rules
-    definition, character = _select_dynasty(content, dynasty_id, character_id)
+    definitions = content.dynasty_definitions()
+    definition, character = _select_dynasty(definitions, dynasty_id, character_id)
     start_year = calendar.to_date(start_tick).historical_year
     age = character.age_at(start_year)
     stage = dynasty_rules.life_stage.stage_for_age(age)
@@ -122,11 +155,21 @@ def create_campaign(
         perceived_owners=dict(world.controllers),
         contested=world.contested,
     )
+    gens: dict[str, Gens] = {}
+    for item in definitions:
+        gens[str(item.gens.id)] = item.gens
+    characters: dict[str, Character] = {}
+    for item in definitions:
+        for member in item.characters:
+            if member.id in characters:
+                raise ValueError(f"duplicate character id across dynasties: {member.id!r}")
+            characters[member.id] = member
     dynasty = DynastyState(
         active_character_id=character.id,
-        gens={definition.gens.id: definition.gens},
-        characters={member.id: member for member in definition.characters},
+        gens=gens,
+        characters=characters,
     )
+    _starting_marriages(dynasty, start_tick)
 
     state = CampaignState(
         meta=meta,

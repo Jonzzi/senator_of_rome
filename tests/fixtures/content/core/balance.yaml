@@ -39,6 +39,20 @@ dynasty:
     bond_weight_percent: 15
     rivalry_threshold: 45
     will_cost_ap: 1
+  demography:
+    male_marriage_age: 18
+    female_marriage_age: 14
+    max_fertility_age: 40
+    max_active_marriages_per_gens: 3
+    marriage_chance_per_10000: 6500
+    birth_chance_per_10000: 2200
+    max_children_per_marriage: 5
+    min_birth_spacing_years: 2
+    male_birth_per_10000: 5100
+    max_spouse_age_gap: 15
+    external_bride_min_age: 14
+    external_bride_max_age: 30
+    trait_count_max: 2
 # Obligations and verbal scales. TODO(balance): tune against 400-year campaign metrics.
 obligations:
   complete_cost_ap: 1

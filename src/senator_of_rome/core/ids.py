@@ -17,6 +17,7 @@ from typing import NewType
 from senator_of_rome.core._validation import require_int, require_str
 
 _ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+_LOC_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 
 
 def is_valid_id(value: str) -> bool:
@@ -29,6 +30,19 @@ def require_id(value: object, *, field: str = "id") -> str:
     text = require_str(value, field=field)
     if not is_valid_id(text):
         raise ValueError(f"{field} must be lowercase snake_case ASCII: {text!r}")
+    return text
+
+
+def is_valid_loc_key(value: str) -> bool:
+    """Return whether ``value`` is a valid dotted localization key."""
+    return isinstance(value, str) and _LOC_KEY_PATTERN.fullmatch(value) is not None
+
+
+def require_loc_key(value: object, *, field: str = "key") -> str:
+    """Validate and return a dotted localization key."""
+    text = require_str(value, field=field)
+    if not is_valid_loc_key(text):
+        raise ValueError(f"{field} must be a dotted lowercase localization key: {text!r}")
     return text
 
 

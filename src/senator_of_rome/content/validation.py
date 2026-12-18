@@ -32,6 +32,7 @@ from senator_of_rome.content.schema import (
     MapDocument,
     MessageDocument,
     MessageSpec,
+    NamesDocument,
     ProvinceSpec,
     QueueMessageEffectSpec,
     ScenarioDocument,
@@ -1133,7 +1134,7 @@ def validate_dynasties(
             if member.status is None:
                 errors.append(f"{member_where}: status is required")
             else:
-                if member.status in ("wife", "daughter") and member.sex != "female":
+                if member.status in ("wife", "widow", "daughter") and member.sex != "female":
                     errors.append(f"{member_where}: status {member.status!r} requires a female")
                 if member.status in ("senator", "equestrian") and member.sex != "male":
                     errors.append(f"{member_where}: status {member.status!r} requires a male")
@@ -1185,6 +1186,9 @@ def validate_dynasties(
                     errors.append(f"{member_where}: wife requires a natal gens")
                 if member.spouse is None:
                     errors.append(f"{member_where}: wife requires a spouse")
+            elif member.status == "widow":
+                if member.natal_gens is None:
+                    errors.append(f"{member_where}: widow requires a natal gens")
             elif member.natal_gens is not None and member.natal_gens != dynasty.id:
                 errors.append(f"{member_where}: only wives may have a foreign natal gens")
 
@@ -1240,6 +1244,33 @@ def validate_dynasties(
     if errors:
         raise ContentError(
             "dynasty validation failed:\n" + "\n".join(f"- {error}" for error in errors)
+        )
+
+
+def validate_names(
+    families: FamilyDocument,
+    names: NamesDocument,
+    *,
+    localization: Mapping[str, str] | None = None,
+) -> None:
+    """Raise :class:`ContentError` if procedural name pools are unusable."""
+    errors: list[str] = []
+    gens_ids = {dynasty.id for dynasty in families.dynasties}
+    for gens_id in sorted(gens_ids):
+        if gens_id not in names.pools:
+            errors.append(f"dynasty {gens_id}: missing procedural name pool")
+    for gens_id in sorted(set(names.pools) - gens_ids):
+        errors.append(f"name pool {gens_id!r}: unknown gens")
+    if localization is not None:
+        for gens_id, pool in sorted(names.pools.items()):
+            for sex, entries in (("male", pool.male), ("female", pool.female)):
+                for entry in entries:
+                    key = f"name.{gens_id}.{sex}.{entry}"
+                    if key not in localization:
+                        errors.append(f"missing localization key {key}")
+    if errors:
+        raise ContentError(
+            "name pool validation failed:\n" + "\n".join(f"- {error}" for error in errors)
         )
 
 

@@ -61,9 +61,14 @@ _CHRONICLE_ALIASES = {
     "character_id": "character",
     "deceased_id": "deceased",
     "heir_id": "heir",
+    "husband_id": "husband",
+    "wife_id": "wife",
     "action_id": "result",
     "obligation_kind": "obligation",
 }
+_CHRONICLE_CHARACTER_SOURCES = frozenset(
+    {"character_id", "deceased_id", "heir_id", "husband_id", "wife_id"}
+)
 
 
 def _stat_view(
@@ -131,7 +136,7 @@ def _chronicle_text(
         raw = data.get(source)
         if raw is None:
             continue
-        if source in ("character_id", "deceased_id", "heir_id"):
+        if source in _CHRONICLE_CHARACTER_SOURCES:
             character = state.dynasty.characters.get(str(raw))
             values[alias] = _character_name(content, character) if character is not None else raw
         elif source == "action_id":
@@ -145,6 +150,12 @@ def _chronicle_text(
         return template.format(**values)
     except (KeyError, IndexError, ValueError):
         return template
+
+
+def _chronicle_visible(entry: ChronicleEntry, gens_id: str) -> bool:
+    """Show records of the active gens and legacy records without a gens id."""
+    owner = entry.data.get("gens_id")
+    return owner is None or str(owner) == gens_id
 
 
 def _calendar_label(content: ContentPort, tick: Tick) -> str:
@@ -164,6 +175,11 @@ def _calendar_label(content: ContentPort, tick: Tick) -> str:
 
 
 def _character_name(content: ContentPort, character: Character) -> str:
+    if character.name_key is not None:
+        try:
+            return content.text(character.name_key)
+        except KeyError:
+            pass
     try:
         return content.text(f"character.{character.id}.name")
     except KeyError:
@@ -198,6 +214,11 @@ def _member_view(
         if character.mother_id is not None
         else None
     )
+    spouse = (
+        state.dynasty.characters.get(character.spouse_id)
+        if character.spouse_id is not None
+        else None
+    )
     status_name = (
         ""
         if character.status is None
@@ -219,6 +240,7 @@ def _member_view(
         traits=tuple(content.text(f"trait.{trait_id}.name") for trait_id in character.traits),
         father_name=None if father is None else _character_name(content, father),
         mother_name=None if mother is None else _character_name(content, mother),
+        spouse_name=None if spouse is None else _character_name(content, spouse),
         status_name=status_name,
         is_head_of_gens=character.head_of_gens,
         office_name=(None if character.office is None else _office_name(content, character.office)),
@@ -468,12 +490,15 @@ def assemble_player_view(state: CampaignState, content: ContentPort) -> PlayerVi
         )
         for entry in (*state.obligations.open_entries(), *state.obligations.closed_entries())
     )
+    visible_chronicle = [
+        entry for entry in state.chronicle.entries if _chronicle_visible(entry, gens.id)
+    ]
     chronicle = tuple(
         ChronicleEntryView(
             date_label=_calendar_label(content, entry.tick),
             text=_chronicle_text(state, content, entry),
         )
-        for entry in reversed(state.chronicle.entries[-_CHRONICLE_LIMIT:])
+        for entry in reversed(visible_chronicle[-_CHRONICLE_LIMIT:])
     )
 
     endgame_reason = None

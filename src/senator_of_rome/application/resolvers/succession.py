@@ -58,28 +58,32 @@ def apply_death(
 
     was_active = character.id == dynasty.active_character_id
     gens_id = character.gens_id
+    is_active_gens = gens_id == dynasty.active_gens.id
     age = character.age_at(content.calendar_info.calendar.to_date(tick).historical_year)
     dynasty.mark_dead(character.id, tick)
+    dynasty.end_marriages_of(character.id, tick)
+    dynasty.ensure_head_of_gens(gens_id)
 
-    create_fact(
-        state,
-        kind="character_died",
-        tick=tick,
-        subjects=(EntityRef(kind=EntityKind.CHARACTER, entity_id=character.id),),
-        data={"age": age, "gens_id": gens_id, "was_active": was_active},
-        secrecy=Secrecy.PUBLIC,
-    )
+    if is_active_gens:
+        create_fact(
+            state,
+            kind="character_died",
+            tick=tick,
+            subjects=(EntityRef(kind=EntityKind.CHARACTER, entity_id=character.id),),
+            data={"age": age, "gens_id": gens_id, "was_active": was_active},
+            secrecy=Secrecy.PUBLIC,
+        )
     state.chronicle.add(
         ChronicleEntry(
             tick=tick,
             event_type="character_died",
             summary_key="chronicle.character_died",
-            data={"character_id": character.id, "age": age},
+            data={"character_id": character.id, "age": age, "gens_id": gens_id},
         )
     )
 
     if not was_active:
-        if dynasty.active_character.alive:
+        if is_active_gens and dynasty.active_character.alive:
             _notify_kin_death(state, content, tick)
         return DeathOutcome(
             character_id=CharacterId(character.id),
@@ -130,6 +134,7 @@ def apply_death(
             data={
                 "deceased_id": character.id,
                 "heir_id": heir.id,
+                "gens_id": gens_id,
                 "via_will": resolution.via_will,
             },
         )

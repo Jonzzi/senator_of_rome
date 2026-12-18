@@ -1,0 +1,26 @@
+# Procedural name pools for the seven Wave 0 gentes.
+# TODO(content): replace the placeholder name lists with authored family names.
+# Entries are localization key suffixes: name.<gens_id>.<sex>.<entry>.
+format: 1
+pools:
+  gens_claudia:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]
+  gens_cornelia:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]
+  gens_fabia:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]
+  gens_valeria:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]
+  gens_aemilia:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]
+  gens_licinia:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]
+  gens_marcia:
+    male: [appius, publius, gaius, lucius, marcus, quintus, gnaeus, sextus, titus, manius]
+    female: [prima, secunda, tertia, quarta, quinta, sexta]

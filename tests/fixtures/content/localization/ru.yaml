@@ -380,6 +380,7 @@ ui:
     no_traits: "Без особых черт"
     father: "Отец: {name}"
     mother: "Мать: {name}"
+    spouse: "Супруг(а): {spouse}"
     dead: умер
     active: текущий персонаж
     close: Закрыть
@@ -630,6 +631,7 @@ character:
     senator: сенатор
     equestrian: всадник
     wife: жена
+    widow: вдова
     daughter: дочь
     child: ребёнок
   test_char_valerius_pater:
@@ -698,8 +700,37 @@ chronicle:
   character_died: "Потеря в роду: {character}."
   succession: "Дела рода перешли к наследнику: {heir}. Прежний глава: {deceased}."
   gens_extinct: Род угас.
+  birth: "В роду родился ребёнок: {character}."
+  marriage: "Заключён брак: {husband} и {wife}."
   law_changed: Обычай рода изменился.
   obligation_fulfilled: "Обязательство исполнено: {obligation}."
   obligation_expired: "Срок обязательства истёк: {obligation}."
   action:
     consult_rumors: "{character}: слухи на форуме выслушаны."
+
+# TODO(content): test-only procedural names.
+name:
+  test_gens_valeria:
+    male:
+      manius: Маний Валерий
+      servius: Сервий Валерий
+      lucius: Луций Валерий
+      marcus: Марк Валерий
+      gaius: Гай Валерий
+      quintus: Квинт Валерий
+    female:
+      prima: Валерия Старшая
+      secunda: Валерия Младшая
+      tertia: Валерия Третья
+  test_gens_cornelia:
+    male:
+      manius: Маний Корнелий
+      servius: Сервий Корнелий
+      lucius: Луций Корнелий
+      marcus: Марк Корнелий
+      gaius: Гай Корнелий
+      quintus: Квинт Корнелий
+    female:
+      prima: Корнелия Старшая
+      secunda: Корнелия Младшая
+      tertia: Корнелия Третья

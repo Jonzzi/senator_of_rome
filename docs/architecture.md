@@ -2271,6 +2271,71 @@ UI:
 Не реализовано: процедурные браки и рождения, влияние свойств на проверки,
 экономика, законы, армия, движение по карте, семена и LLM.
 
+### 22.11. Живая династия: все роды и демография (2026-12-18)
+
+Этап 4.1 «Живая династия» превращает кампанию из одного рода в живую
+династию всех семи родов:
+
+- `create_campaign` собирает все `DynastyDefinition`; `dynasty_id` и
+  `character_id` выбирают только активного персонажа. Канонический старт
+  содержит 7 родов, 35 персонажей и 7 браков `marriage_1`…`marriage_7`,
+  фикстура — 2 рода, 14 персонажей и 0 браков. Взаимные `spouse_id`
+  контента превращаются в `Marriage` через `_starting_marriages`.
+- `domain/dynasty/marriage.py`: `Marriage` (`active`/`widowed`, даты
+  начала/окончания). `DynastyState` хранит `marriages` и `sequences`
+  (`marriage_N`); `add_marriage` переносит жену в род мужа с сохранением
+  `natal_gens_id` и ставит `wife`, `end_marriage` очищает `spouse_id` и
+  переводит живую вдову в `CharacterStatus.WIDOW`. Добавлены
+  `ensure_head_of_gens`/`set_head_of_gens`: глава — старший живой
+  законный мужчина, флаг пересчитывается для всех родов.
+- `application/resolvers/demography.py` встроен в стадию `lifecycle`
+  перед `roll_deaths`: взросление детей → рождения существующих браков →
+  новые браки → `ensure_head_of_gens`. На стартовом тике
+  (`tick <= meta.created_tick`) ежегодные броски пропускаются. Брачный
+  рынок ограничен возрастом, разницей лет, лимитом активных браков рода
+  и вероятностью; при отсутствии внутренней невесты создаётся внешняя в
+  другом существующем роде. Коэффициенты — в `balance.yaml`
+  (`dynasty.demography`), формулы и калибровка — ADR-0024.
+- Демографические броски используют stateless-потоки
+  `RngService.derived("demography", context)` (`birth:...`,
+  `marriage:...`, `character:...`) и не попадают в снимок RNG.
+- Процедурные имена: `content/core/names.yaml` и фикстурный аналог,
+  `NamesDocument`/`NamePool`/`validate_names`, `Character.name_key` и
+  локализация `name.<gens_id>.<sex>.<entry>` в `ru.yaml` (плейсхолдеры
+  `TODO(content)`). UI берёт имя по `name_key`, затем по
+  `character.<id>.name`, затем ID; `FamilyMemberView.spouse_name`
+  показывает супруга.
+- Информационная асимметрия: смерти и браки всех родов пишутся в хронику
+  с `gens_id`; `_chronicle_visible` фильтрует её до лимита 20. Факты
+  `character_died` и письма `kin_death_notice` создаются только для
+  активного рода; `apply_death` завершает браки и пересчитывает главу
+  любого рода.
+- Схема сейва 6: обязательные `dynasty.marriages`, `dynasty.sequences`,
+  `character.name_key`. Миграция `5 → 6` создаёт браки из взаимных
+  `spouse_id`, вдовам ставит `widow`, очищает `spouse_id`, пишет
+  `end_tick = max(created_tick, death_tick)` и `sequences["marriage"]`.
+  `content_version` остаётся `0.2.0`.
+- `simlab run` принимает `--policy idle|dynasty` (цикл ходов одинаков,
+  демография идёт в обычном тике) и печатает метрики `dynasty:` и
+  `gens_extinct:`.
+
+Проверки:
+
+- `python -m pytest` — 531 тест.
+- `ruff check src tests`, `ruff format --check src tests` — 178 файлов,
+  `mypy src` — 119 файлов без ошибок.
+- `content_lint` — версия 0.2.0, schema 6, 61 провинция, 61 строка
+  сценария, 9600 тиков.
+- `check --seed 42` и `simlab check` — save/load и стабильный hash.
+- `simlab run --seed 1 --years 400 --policy dynasty` — без угасания:
+  tick 9599, 7 родов, 8 живых, `gens_extinct: no`, ~157 с, сейв
+  `quicksave.json` ~1,0 МБ. Калибровка seed 1…10 — 5/10 (ADR-0024).
+
+Не реализовано: женское наследование и усыновление (этап 4.3),
+беременность, здоровье/стресс, влияние черт на проверки, выбор игрока в
+демографии, новые экраны, экономика, законы кроме агнатического
+первородства, армия, движение по карте, семена и LLM.
+
 ---
 
 ## 23. Риски и открытые вопросы
@@ -2354,6 +2419,12 @@ UI:
 | [ADR-0016](adr/0016-save-schema-3.md) | Схема сейва 3 и миграция v2 → v3 |
 | [ADR-0017](adr/0017-dynasty-succession-archive.md) | Династия: жизненные фазы, смертность, наследование и архив |
 | [ADR-0018](adr/0018-save-schema-4.md) | Схема сейва 4 и миграция v3 → v4 |
+| [ADR-0019](adr/0019-canonical-content-migration.md) | Перенос канонического контента Волны 0 и старые сейвы |
+| [ADR-0020](adr/0020-gens-and-character-metadata.md) | Метаданные рода и персонажа, схема 5 |
+| [ADR-0021](adr/0021-succession-laws.md) | Законы наследования: паспорта и исполнимый контент |
+| [ADR-0022](adr/0022-message-templates-and-effects.md) | Сообщения, письма и действия Волны 0 |
+| [ADR-0023](adr/0023-living-dynasty-and-all-gentes.md) | Живая династия: все роды и демография в кампании |
+| [ADR-0024](adr/0024-demography-formulas.md) | Формулы брака, фертильности и наследования в демографии |
 
 ### 24.3. Быстрая схема хода
 

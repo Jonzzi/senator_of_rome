@@ -127,6 +127,7 @@ class FamilyMemberView:
     traits: tuple[str, ...]
     father_name: str | None
     mother_name: str | None
+    spouse_name: str | None
     status_name: str
     is_head_of_gens: bool
     office_name: str | None

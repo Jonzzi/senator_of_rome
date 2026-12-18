@@ -30,7 +30,7 @@ Coordinate = Annotated[int, Field(ge=-100_000, le=100_000)]
 LifeStageName = Literal["childhood", "cursus", "full"]
 SexName = Literal["male", "female"]
 SocialClassName = Literal["patrician", "plebeian"]
-CharacterStatusName = Literal["senator", "equestrian", "wife", "daughter", "child"]
+CharacterStatusName = Literal["senator", "equestrian", "wife", "widow", "daughter", "child"]
 ScalarValue = StrictStr | StrictInt | StrictBool
 SecrecyName = Literal["public", "restricted", "secret"]
 ClaimTruthName = Literal["true", "false", "partial", "unknown"]
@@ -435,12 +435,45 @@ class SuccessionBalanceSpec(_StrictModel):
     will_cost_ap: Annotated[int, Field(ge=0)]
 
 
+class DemographyBalanceSpec(_StrictModel):
+    """Marriage market and annual fertility coefficients."""
+
+    male_marriage_age: Annotated[int, Field(ge=0)]
+    female_marriage_age: Annotated[int, Field(ge=0)]
+    max_fertility_age: Annotated[int, Field(ge=0)]
+    max_active_marriages_per_gens: Annotated[int, Field(ge=1)]
+    marriage_chance_per_10000: Annotated[int, Field(ge=0, le=10_000)]
+    birth_chance_per_10000: Annotated[int, Field(ge=0, le=10_000)]
+    max_children_per_marriage: Annotated[int, Field(ge=1)]
+    min_birth_spacing_years: Annotated[int, Field(ge=0)]
+    male_birth_per_10000: Annotated[int, Field(ge=0, le=10_000)]
+    max_spouse_age_gap: Annotated[int, Field(ge=0)]
+    external_bride_min_age: Annotated[int, Field(ge=0)]
+    external_bride_max_age: Annotated[int, Field(ge=0)]
+    trait_count_max: Annotated[int, Field(ge=0)]
+
+    @model_validator(mode="after")
+    def _validate_ages(self) -> DemographyBalanceSpec:
+        if self.max_fertility_age < self.female_marriage_age:
+            raise ValueError("demography.max_fertility_age must not be below female_marriage_age")
+        if self.external_bride_min_age > self.external_bride_max_age:
+            raise ValueError(
+                "demography.external_bride_min_age must not exceed external_bride_max_age"
+            )
+        if self.external_bride_min_age < self.female_marriage_age:
+            raise ValueError(
+                "demography.external_bride_min_age must not be below female_marriage_age"
+            )
+        return self
+
+
 class DynastyBalanceSpec(_StrictModel):
-    """Life-stage, mortality and succession coefficients."""
+    """Life-stage, mortality, succession and demography coefficients."""
 
     life_stage: LifeStageBalanceSpec
     mortality: MortalityBalanceSpec
     succession: SuccessionBalanceSpec
+    demography: DemographyBalanceSpec
 
 
 class ObligationsBalanceSpec(_StrictModel):
@@ -807,6 +840,36 @@ class FamilyDocument(_StrictModel):
         if len(set(ids)) != len(ids):
             raise ValueError("dynasty ids must be unique")
         return self
+
+
+class NamePoolSpec(_StrictModel):
+    """Per-gens procedural name entries, stored as localization key suffixes."""
+
+    male: Annotated[tuple[str, ...], Field(min_length=1)]
+    female: Annotated[tuple[str, ...], Field(min_length=1)]
+
+    @field_validator("male", "female")
+    @classmethod
+    def _validate_entries(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for item in value:
+            _validate_identifier(item)
+        if len(set(value)) != len(value):
+            raise ValueError("name pool entries must be unique")
+        return value
+
+
+class NamesDocument(_StrictModel):
+    """Procedural name pools keyed by gens id."""
+
+    format: Literal[1]
+    pools: Annotated[dict[str, NamePoolSpec], Field(min_length=1)]
+
+    @field_validator("pools")
+    @classmethod
+    def _validate_pool_ids(cls, value: dict[str, NamePoolSpec]) -> dict[str, NamePoolSpec]:
+        for key in value:
+            _validate_identifier(key)
+        return value
 
 
 class TraitSpec(_StrictModel):

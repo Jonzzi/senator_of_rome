@@ -1,0 +1,10 @@
+# TODO(content): test-only procedural name pools.
+# Entries are localization key suffixes: name.<gens_id>.<sex>.<entry>.
+format: 1
+pools:
+  test_gens_valeria:
+    male: [manius, servius, lucius, marcus, gaius, quintus]
+    female: [prima, secunda, tertia]
+  test_gens_cornelia:
+    male: [manius, servius, lucius, marcus, gaius, quintus]
+    female: [prima, secunda, tertia]

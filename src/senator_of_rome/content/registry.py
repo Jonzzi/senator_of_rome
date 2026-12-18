@@ -19,6 +19,7 @@ from senator_of_rome.application.ports.content import (
     InformationRules,
     LetterTopicDefinition,
     MessageDefinition,
+    NamePool,
     ObligationRules,
     QueueMessageEffect,
     ReplyDefinition,
@@ -40,6 +41,7 @@ from senator_of_rome.content.loader import (
     load_manifest,
     load_map,
     load_messages,
+    load_names,
     load_scenario,
     load_traits,
 )
@@ -59,6 +61,7 @@ from senator_of_rome.content.schema import (
     MapDocument,
     MessageDocument,
     MessageSpec,
+    NamesDocument,
     ScenarioDocument,
     TraitDocument,
 )
@@ -75,6 +78,7 @@ from senator_of_rome.domain.dynasty.character import (
 from senator_of_rome.domain.dynasty.gens import Gens, Reputation, SocialClass
 from senator_of_rome.domain.dynasty.life_stage import LifeStage, LifeStagePolicy
 from senator_of_rome.domain.dynasty.rules import (
+    DemographyRules,
     DynastyRules,
     MortalityRules,
     SuccessionRules,
@@ -249,6 +253,7 @@ class ContentRegistry:
     actions: ActionDocument
     letters: LetterDocument
     families: FamilyDocument
+    names: NamesDocument
     traits: TraitDocument
     laws: LawDocument
 
@@ -273,6 +278,7 @@ class ContentRegistry:
             actions=load_actions(root / "actions" / "core.yaml"),
             letters=load_letters(root / "letters" / "core.yaml"),
             families=load_families(root / "core" / "families.yaml"),
+            names=load_names(root / "core" / "names.yaml"),
             traits=load_traits(root / "core" / "traits.yaml"),
             laws=load_laws(root / "core" / "laws.yaml"),
         )
@@ -355,6 +361,21 @@ class ContentRegistry:
                 rivalry_threshold=dynasty.succession.rivalry_threshold,
                 will_cost_ap=dynasty.succession.will_cost_ap,
             ),
+            demography=DemographyRules(
+                male_marriage_age=dynasty.demography.male_marriage_age,
+                female_marriage_age=dynasty.demography.female_marriage_age,
+                max_fertility_age=dynasty.demography.max_fertility_age,
+                max_active_marriages_per_gens=dynasty.demography.max_active_marriages_per_gens,
+                marriage_chance_per_10000=dynasty.demography.marriage_chance_per_10000,
+                birth_chance_per_10000=dynasty.demography.birth_chance_per_10000,
+                max_children_per_marriage=dynasty.demography.max_children_per_marriage,
+                min_birth_spacing_years=dynasty.demography.min_birth_spacing_years,
+                male_birth_per_10000=dynasty.demography.male_birth_per_10000,
+                max_spouse_age_gap=dynasty.demography.max_spouse_age_gap,
+                external_bride_min_age=dynasty.demography.external_bride_min_age,
+                external_bride_max_age=dynasty.demography.external_bride_max_age,
+                trait_count_max=dynasty.demography.trait_count_max,
+            ),
         )
 
     @property
@@ -381,6 +402,14 @@ class ContentRegistry:
             if spec.id == dynasty_id:
                 return _dynasty_from_spec(spec)
         raise KeyError(f"unknown dynasty: {dynasty_id!r}")
+
+    def name_pool(self, gens_id: str) -> NamePool:
+        """Return the procedural name pool of one gens or raise ``KeyError``."""
+        try:
+            spec = self.names.pools[gens_id]
+        except KeyError as exc:
+            raise KeyError(f"unknown name pool: {gens_id!r}") from exc
+        return NamePool(gens_id=gens_id, male=spec.male, female=spec.female)
 
     def trait_ids(self) -> tuple[str, ...]:
         """All authored trait ids in file order."""

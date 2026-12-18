@@ -393,6 +393,7 @@ ui:
     no_traits: "Без особых черт"
     father: "Отец: {name}"
     mother: "Мать: {name}"
+    spouse: "Супруг(а): {spouse}"
     dead: умер
     active: текущий персонаж
     close: Закрыть
@@ -1097,6 +1098,7 @@ character:
     senator: сенатор
     equestrian: всадник
     wife: жена
+    widow: вдова
     daughter: дочь
     child: ребёнок
     head_of_gens: глава рода
@@ -1288,6 +1290,8 @@ chronicle:
   character_died: "Потеря в роду: {character}."
   succession: "Дела рода перешли к наследнику: {heir}. Прежний глава: {deceased}."
   gens_extinct: Род угас.
+  birth: "В роду родился ребёнок: {character}."
+  marriage: "Заключён брак: {husband} и {wife}."
   law_changed: Обычай рода изменился.
   obligation_fulfilled: "Обязательство исполнено: {obligation}."
   obligation_expired: "Срок обязательства истёк: {obligation}."
@@ -1303,3 +1307,139 @@ death_cause:
   illness: болезнь
   battle: рана в бою
   unknown: неизвестна
+
+# TODO(content): placeholder procedural names for the seven Wave 0 gentes.
+name:
+  gens_claudia:
+    male:
+      appius: Аппий Клавдий
+      publius: Публий Клавдий
+      gaius: Гай Клавдий
+      lucius: Луций Клавдий
+      marcus: Марк Клавдий
+      quintus: Квинт Клавдий
+      gnaeus: Гней Клавдий
+      sextus: Секст Клавдий
+      titus: Тит Клавдий
+      manius: Маний Клавдий
+    female:
+      prima: Клавдия Старшая
+      secunda: Клавдия Младшая
+      tertia: Клавдия Третья
+      quarta: Клавдия Четвёртая
+      quinta: Клавдия Пятая
+      sexta: Клавдия Шестая
+  gens_cornelia:
+    male:
+      appius: Аппий Корнелий
+      publius: Публий Корнелий
+      gaius: Гай Корнелий
+      lucius: Луций Корнелий
+      marcus: Марк Корнелий
+      quintus: Квинт Корнелий
+      gnaeus: Гней Корнелий
+      sextus: Секст Корнелий
+      titus: Тит Корнелий
+      manius: Маний Корнелий
+    female:
+      prima: Корнелия Старшая
+      secunda: Корнелия Младшая
+      tertia: Корнелия Третья
+      quarta: Корнелия Четвёртая
+      quinta: Корнелия Пятая
+      sexta: Корнелия Шестая
+  gens_fabia:
+    male:
+      appius: Аппий Фабий
+      publius: Публий Фабий
+      gaius: Гай Фабий
+      lucius: Луций Фабий
+      marcus: Марк Фабий
+      quintus: Квинт Фабий
+      gnaeus: Гней Фабий
+      sextus: Секст Фабий
+      titus: Тит Фабий
+      manius: Маний Фабий
+    female:
+      prima: Фабия Старшая
+      secunda: Фабия Младшая
+      tertia: Фабия Третья
+      quarta: Фабия Четвёртая
+      quinta: Фабия Пятая
+      sexta: Фабия Шестая
+  gens_valeria:
+    male:
+      appius: Аппий Валерий
+      publius: Публий Валерий
+      gaius: Гай Валерий
+      lucius: Луций Валерий
+      marcus: Марк Валерий
+      quintus: Квинт Валерий
+      gnaeus: Гней Валерий
+      sextus: Секст Валерий
+      titus: Тит Валерий
+      manius: Маний Валерий
+    female:
+      prima: Валерия Старшая
+      secunda: Валерия Младшая
+      tertia: Валерия Третья
+      quarta: Валерия Четвёртая
+      quinta: Валерия Пятая
+      sexta: Валерия Шестая
+  gens_aemilia:
+    male:
+      appius: Аппий Эмилий
+      publius: Публий Эмилий
+      gaius: Гай Эмилий
+      lucius: Луций Эмилий
+      marcus: Марк Эмилий
+      quintus: Квинт Эмилий
+      gnaeus: Гней Эмилий
+      sextus: Секст Эмилий
+      titus: Тит Эмилий
+      manius: Маний Эмилий
+    female:
+      prima: Эмилия Старшая
+      secunda: Эмилия Младшая
+      tertia: Эмилия Третья
+      quarta: Эмилия Четвёртая
+      quinta: Эмилия Пятая
+      sexta: Эмилия Шестая
+  gens_licinia:
+    male:
+      appius: Аппий Лициний
+      publius: Публий Лициний
+      gaius: Гай Лициний
+      lucius: Луций Лициний
+      marcus: Марк Лициний
+      quintus: Квинт Лициний
+      gnaeus: Гней Лициний
+      sextus: Секст Лициний
+      titus: Тит Лициний
+      manius: Маний Лициний
+    female:
+      prima: Лициния Старшая
+      secunda: Лициния Младшая
+      tertia: Лициния Третья
+      quarta: Лициния Четвёртая
+      quinta: Лициния Пятая
+      sexta: Лициния Шестая
+  gens_marcia:
+    male:
+      appius: Аппий Марций
+      publius: Публий Марций
+      gaius: Гай Марций
+      lucius: Луций Марций
+      marcus: Марк Марций
+      quintus: Квинт Марций
+      gnaeus: Гней Марций
+      sextus: Секст Марций
+      titus: Тит Марций
+      manius: Маний Марций
+    female:
+      prima: Марция Старшая
+      secunda: Марция Младшая
+      tertia: Марция Третья
+      quarta: Марция Четвёртая
+      quinta: Марция Пятая
+      sexta: Марция Шестая
