@@ -3,13 +3,73 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import secrets
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from senator_of_rome import __version__
 from senator_of_rome.content.loader import ContentError
+
+if TYPE_CHECKING:
+    from senator_of_rome.application.game_session import GameSession
+    from senator_of_rome.application.narrative_desk import LetterNarrativeUseCase
+
+logger = logging.getLogger(__name__)
+
+
+def _build_narrative_desk(
+    session: GameSession,
+    *,
+    config_path: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    cache_path: Path | None = None,
+) -> LetterNarrativeUseCase:
+    """Build the optional desk narrative layer, degrading on bad config.
+
+    A missing default config silently disables the optional layer. An explicit
+    path or an existing but invalid config produces a player-visible
+    misconfiguration notice while the game continues with templates.
+    """
+    from senator_of_rome.application.narrative_desk import (
+        MISCONFIGURED_NOTICE_KEY,
+        LetterNarrativeUseCase,
+    )
+    from senator_of_rome.application.narrative_service import NarrativeService
+    from senator_of_rome.infrastructure.narrative.config import (
+        DEFAULT_LLM_CONFIG_PATH,
+        LlmConfigError,
+    )
+    from senator_of_rome.infrastructure.narrative.factory import build_narrative_service
+    from senator_of_rome.infrastructure.narrative.template import TemplateNarrator
+    from senator_of_rome.infrastructure.narrative.worker import ThreadedNarrativeRunner
+
+    resolved_path = DEFAULT_LLM_CONFIG_PATH if config_path is None else Path(config_path)
+    try:
+        service = build_narrative_service(
+            config_path=config_path,
+            env=env,
+            cache_path=cache_path,
+        )
+    except LlmConfigError as exc:
+        logger.warning("LLM narrative disabled: %s", exc)
+        show_notice = config_path is not None or resolved_path.exists()
+        disabled = NarrativeService(primary=None, template=TemplateNarrator())
+        return LetterNarrativeUseCase(
+            session=session,
+            service=disabled,
+            runner=None,
+            misconfigured_notice_key=(MISCONFIGURED_NOTICE_KEY if show_notice else None),
+        )
+    if not service.llm_enabled:
+        return LetterNarrativeUseCase(session=session, service=service, runner=None)
+    return LetterNarrativeUseCase(
+        session=session,
+        service=service,
+        runner=ThreadedNarrativeRunner(),
+    )
 
 
 def _generate_campaign_seed() -> int:
@@ -49,11 +109,13 @@ def _run_ui(args: argparse.Namespace) -> int:
         character_id=args.character,
         saves=repository,
     )
+    narrative = _build_narrative_desk(session, config_path=args.llm_config)
     application = PygameApp(
         session=session,
         text=registry,
         next_seed=seed,
         generate_seed=_generate_campaign_seed,
+        narrative=narrative,
     )
     if args.dynasty is not None or args.character is not None:
         application.new_campaign(args.dynasty, args.character)
@@ -91,6 +153,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--character",
         default=None,
         help="starting character id (default: gens start character)",
+    )
+    parser.add_argument(
+        "--llm-config",
+        type=Path,
+        default=None,
+        help="optional LLM narrative config file (default: config/llm.yaml)",
     )
     args = parser.parse_args(arguments)
     if args.seed is not None and args.seed < 0:

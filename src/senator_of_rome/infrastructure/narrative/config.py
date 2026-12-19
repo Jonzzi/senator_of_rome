@@ -106,7 +106,7 @@ def load_llm_config(path: Path | None = None) -> LlmConfig:
     config_path = DEFAULT_LLM_CONFIG_PATH if path is None else Path(path)
     try:
         text = config_path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise LlmConfigError(f"cannot read LLM config {config_path}: {exc}") from exc
     try:
         data = yaml.safe_load(text)

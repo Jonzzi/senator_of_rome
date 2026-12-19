@@ -25,6 +25,66 @@ def wrap_text(text: str, font: pygame.font.Font, max_width: int) -> list[str]:
     return lines
 
 
+def wrap_paragraphs(
+    text: str,
+    font: pygame.font.Font,
+    max_width: int,
+) -> list[list[str]]:
+    """Wrap paragraphs, preserving blank-line separators as separate blocks."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    parts = [part.strip() for part in normalized.split("\n\n") if part.strip()]
+    if not parts:
+        return []
+    return [wrap_text(part, font, max_width) for part in parts]
+
+
+def text_paragraphs_height(
+    paragraphs: list[list[str]],
+    font: pygame.font.Font,
+    *,
+    line_gap: int = 4,
+    paragraph_gap: int = 12,
+) -> int:
+    """Return the height used by :func:`draw_text_paragraphs`."""
+    total = 0
+    non_empty = [lines for lines in paragraphs if lines]
+    for index, lines in enumerate(non_empty):
+        total += len(lines) * font.get_height() + max(0, len(lines) - 1) * line_gap
+        if index < len(non_empty) - 1:
+            total += paragraph_gap
+    return total
+
+
+def draw_text_paragraphs(
+    surface: pygame.Surface,
+    paragraphs: list[list[str]],
+    font: pygame.font.Font,
+    color: ColorLike,
+    position: tuple[int, int],
+    *,
+    line_gap: int = 4,
+    paragraph_gap: int = 12,
+) -> int:
+    """Draw wrapped paragraphs and return their used height."""
+    x, y = position
+    used = 0
+    non_empty = [lines for lines in paragraphs if lines]
+    line_height = font.get_height()
+    for paragraph_index, lines in enumerate(non_empty):
+        for line_index, line in enumerate(lines):
+            image = font.render(line, True, color)
+            surface.blit(image, (x, y))
+            y += line_height
+            used += line_height
+            if line_index < len(lines) - 1:
+                y += line_gap
+                used += line_gap
+        if paragraph_index < len(non_empty) - 1:
+            y += paragraph_gap
+            used += paragraph_gap
+    return used
+
+
 def draw_text_centered(
     surface: pygame.Surface,
     lines: list[str],

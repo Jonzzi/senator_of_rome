@@ -8,6 +8,10 @@ from typing import Protocol
 import pygame
 
 from senator_of_rome.application.views.dynasty_view import DynastyChoiceView
+from senator_of_rome.application.views.narrative_view import (
+    LetterNarrativeView,
+    NarrativeStatusView,
+)
 from senator_of_rome.application.views.player_view import PlayerView
 from senator_of_rome.presentation.pygame_ui.fonts import Fonts
 from senator_of_rome.presentation.pygame_ui.theme import Theme
@@ -85,6 +89,14 @@ class UiController(Protocol):
     def write_letter(self, topic_id: str) -> None: ...
 
     def perform_action(self, action_id: str) -> None: ...
+
+    def narrative_status(self) -> NarrativeStatusView: ...
+
+    def letter_narrative(self, letter_id: str) -> LetterNarrativeView: ...
+
+    def request_letter_narrative(self, letter_id: str) -> None: ...
+
+    def retry_letter_narrative(self, letter_id: str) -> None: ...
 
 
 class Screen(ABC):

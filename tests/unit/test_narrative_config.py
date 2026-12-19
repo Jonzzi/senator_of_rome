@@ -26,6 +26,14 @@ def _write_config(path: Path, data: dict[str, object]) -> Path:
     return path
 
 
+def test_non_utf8_config_is_reported_as_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "llm.yaml"
+    path.write_bytes(b"\xff\xfe\x00\x01")
+
+    with pytest.raises(LlmConfigError, match="cannot read LLM config"):
+        load_llm_config(path)
+
+
 def test_repository_llm_config_is_valid_and_disabled_by_default() -> None:
     config = load_llm_config(REPO_CONFIG)
 

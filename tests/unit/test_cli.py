@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 import pytest
 
@@ -32,6 +33,7 @@ def test_dynasty_flags_are_forwarded_to_the_ui(
     def fake_run_ui(args: argparse.Namespace) -> int:
         captured["dynasty"] = args.dynasty
         captured["character"] = args.character
+        captured["llm_config"] = args.llm_config
         return 0
 
     monkeypatch.setattr(app_module, "_run_ui", fake_run_ui)
@@ -49,4 +51,24 @@ def test_dynasty_flags_are_forwarded_to_the_ui(
     assert captured == {
         "dynasty": "test_gens_cornelia",
         "character": "test_char_aulus",
+        "llm_config": None,
     }
+
+
+def test_llm_config_flag_is_forwarded_to_the_ui(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_run_ui(args: argparse.Namespace) -> int:
+        captured["llm_config"] = args.llm_config
+        return 0
+
+    monkeypatch.setattr(app_module, "_run_ui", fake_run_ui)
+    config_path = tmp_path / "llm.yaml"
+
+    code = app_main(["--llm-config", str(config_path)])
+
+    assert code == 0
+    assert captured["llm_config"] == config_path

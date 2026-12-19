@@ -302,7 +302,7 @@ ui:
     stage_age: "{stage} · {age}"
   hint:
     map: "L — письма · F — семья · O — дела · Space — фаза · Enter — конец хода · F5/F9 — сохранить/загрузить"
-    desk: "A — в архив · O — дела · Space — фаза · Enter — конец хода · Esc — назад"
+    desk: "A — в архив · O — дела · Space — фаза · Enter — конец хода · Esc — назад · Колесо — прокрутка"
     family: "O — дела · Esc — назад"
     obligations: "Esc — назад · Space — фаза · Enter — конец хода · F5/F9 — сохранить/загрузить"
   action:
@@ -373,6 +373,26 @@ ui:
       queued: Новое
       read: Прочитано
       answered: Отвечено
+    narrative:
+      action: Пересказать письмо
+      loading: Составляю пересказ…
+      retry: Повторить
+      heading_llm: "Пересказ письма · ИИ"
+      heading_template: Шаблонный пересказ
+      degraded_heading: Пересказ недоступен
+      original_shown: Показано исходное письмо.
+      misconfigured: "Пересказ недоступен: проверьте настройки LLM."
+      reason:
+        provider_timeout: Служба пересказа не ответила вовремя.
+        provider_unavailable: Служба пересказа недоступна.
+        provider_http_error: Служба пересказа вернула ошибку.
+        provider_protocol_error: Служба пересказа вернула неожиданный ответ.
+        provider_response_too_large: Ответ службы пересказа слишком велик.
+        invalid_response: Ответ пересказа не прошёл проверку.
+        circuit_open: Служба пересказа временно отключена после серии ошибок.
+        missing_api_key: Не задан ключ доступа к LLM.
+        provider_unexpected_error: Внутренняя ошибка службы пересказа.
+        generic: Пересказ сейчас недоступен.
   family:
     title: Семья и архив
     members: Члены рода

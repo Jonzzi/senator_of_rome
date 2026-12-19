@@ -19,9 +19,15 @@ from senator_of_rome.application.commands import (
     WriteWill,
 )
 from senator_of_rome.application.game_session import GameSession
+from senator_of_rome.application.narrative_desk import LetterNarrativeUseCase
 from senator_of_rome.application.ports.saves import SaveError, SaveSlot, SaveSlotKind
 from senator_of_rome.application.ports.text import TextPort
 from senator_of_rome.application.views.dynasty_view import DynastyChoiceView
+from senator_of_rome.application.views.narrative_view import (
+    LetterNarrativeView,
+    NarrativeAvailability,
+    NarrativeStatusView,
+)
 from senator_of_rome.application.views.player_view import PlayerView
 from senator_of_rome.core.results import ErrorInfo
 from senator_of_rome.presentation.pygame_ui.display import (
@@ -59,6 +65,7 @@ class PygameApp:
         theme: Theme = THEME,
         clock: Callable[[], int] = pygame.time.get_ticks,
         display_factory: Callable[[TextPort], pygame.Surface] = init_display,
+        narrative: LetterNarrativeUseCase | None = None,
     ) -> None:
         self._session = session
         self._text = text
@@ -68,7 +75,10 @@ class PygameApp:
         self._theme = theme
         self._clock = clock
         self._display_factory = display_factory
+        self._narrative = narrative
         self._view = session.player_view()
+        if self._narrative is not None:
+            self._narrative.sync(letter.id for letter in self._view.letters)
         self._toast: Toast | None = None
         self._quit = False
         self._screen: Screen = StartScreen()
@@ -79,6 +89,7 @@ class PygameApp:
         try:
             surface = self._display_factory(self._text)
         except DisplayError as exc:
+            self.close()
             show_fatal_error(self._text.text("ui.app.title"), str(exc))
             return 1
         frame_clock = pygame.time.Clock()
@@ -93,15 +104,23 @@ class PygameApp:
                 pygame.display.flip()
                 frame_clock.tick(FPS)
         finally:
+            self.close()
             pygame.quit()
         return 0
 
+    def close(self) -> None:
+        """Release the optional background narrative runner."""
+        if self._narrative is not None:
+            self._narrative.close()
+
     def handle_event(self, event: pygame.event.Event) -> None:
         """Forward one event to the active screen."""
+        self._poll_narrative()
         self._screen.handle_event(event, self)
 
     def render(self, surface: pygame.Surface) -> None:
         """Draw the current screen and the active toast onto ``surface``."""
+        self._poll_narrative()
         now_ms = self._clock()
         self._screen.draw(surface, self, now_ms)
         if self._toast is None:
@@ -159,6 +178,7 @@ class PygameApp:
             dynasty_id=dynasty_id,
             character_id=character_id,
         )
+        self._reset_narrative()
         self._refresh_view()
         saved = self._autosave()
         self._show_screen(DeskScreen() if self._view.unread_letters else MapScreen())
@@ -171,11 +191,13 @@ class PygameApp:
         except SaveError as exc:
             self._toast_error(exc)
             return
+        self._reset_narrative()
         self._refresh_view()
         self._show_screen(MapScreen())
 
     def quit_to_menu(self) -> None:
         self._autosave()
+        self._reset_narrative()
         self._refresh_view()
         self._show_screen(StartScreen())
 
@@ -206,6 +228,7 @@ class PygameApp:
         except SaveError as exc:
             self._toast_error(exc)
             return
+        self._reset_narrative()
         self._refresh_view()
         self._toast_key("ui.save.loaded")
 
@@ -263,6 +286,24 @@ class PygameApp:
             success_key="ui.toast.letter_sent",
         )
 
+    def narrative_status(self) -> NarrativeStatusView:
+        if self._narrative is None:
+            return NarrativeStatusView(availability=NarrativeAvailability.DISABLED)
+        return self._narrative.status()
+
+    def letter_narrative(self, letter_id: str) -> LetterNarrativeView:
+        if self._narrative is None:
+            return LetterNarrativeView(letter_id=letter_id)
+        return self._narrative.for_letter(letter_id)
+
+    def request_letter_narrative(self, letter_id: str) -> None:
+        if self._narrative is not None:
+            self._narrative.request(letter_id)
+
+    def retry_letter_narrative(self, letter_id: str) -> None:
+        if self._narrative is not None:
+            self._narrative.retry(letter_id)
+
     def perform_action(self, action_id: str) -> None:
         result = self._session.execute(PerformAction(action_id))
         self._apply_result(result)
@@ -289,7 +330,7 @@ class PygameApp:
         *,
         success_key: str | None = None,
     ) -> None:
-        self._view = result.view
+        self._set_view(result.view)
         if result.error is not None:
             self._toast_error(result.error)
         elif result.warning is not None:
@@ -302,7 +343,20 @@ class PygameApp:
         screen.on_enter(self)
 
     def _refresh_view(self) -> None:
-        self._view = self._session.player_view()
+        self._set_view(self._session.player_view())
+
+    def _set_view(self, view: PlayerView) -> None:
+        self._view = view
+        if self._narrative is not None:
+            self._narrative.sync(letter.id for letter in view.letters)
+
+    def _reset_narrative(self) -> None:
+        if self._narrative is not None:
+            self._narrative.reset()
+
+    def _poll_narrative(self) -> None:
+        if self._narrative is not None:
+            self._narrative.poll()
 
     def _autosave(self) -> bool:
         if self._session.saves is None:

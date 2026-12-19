@@ -255,8 +255,53 @@ hash; 400-летний прогон seed 1 — `gens_extinct: no`.
 ## 3. Что осталось
 
 - Этап B: подключение `NarrativeService` к столу писем и UI,
-  отображение источника/деградации без утечки объективной истины.
+  отображение источника/деградации без утечки объективной истины —
+  реализован, см. приёмку этапа B ниже.
 - Этап C: диалоги NPC по Book 6 §6.9 и валидируемое применение обещаний
   через доменные команды.
 - Фоновый/асинхронный вызов провайдера, чтобы не блокировать поток UI на
-  время таймаута.
+  время таймаута — реализован в этапе B (`ThreadedNarrativeRunner`).
+
+---
+
+# Приёмка этапа B — LLM-слой в столе писем
+
+> Дата: 2026-12-19. Область: фоновый пересказ письма на столе, DTO,
+> `LetterNarrativeUseCase`, `ThreadedNarrativeRunner`, `--llm-config`,
+> локализация и тесты (ADR-0026). Диалоги NPC — этап C.
+
+## 1. Критерии приёмки
+
+| № | Критерий | Проверка | Итог |
+|---|---|---|---|
+| 1 | LLM выключен/нет конфига — игра играется офлайн, элементы пересказа скрыты | `test_ui_narrative.py`, `test_narrative_desk.py`, `test_narrative_desk_composition.py` | ✅ |
+| 2 | Явная кнопка запускает пересказ; оригинал письма остаётся каноническим; состояния loading/ready/degraded | `test_ui_narrative.py`, `test_narrative_desk.py` | ✅ |
+| 3 | Запрос выполняется вне UI-потока, рендер не блокируется медленным провайдером | `test_narrative_worker.py`, `test_ui_narrative.py` | ✅ |
+| 4 | Таймаут/ошибка/невалидный ответ/неизвестный код дают шаблон, локализованную причину и повтор для retryable; `missing_api_key` не повторяется | `test_narrative_desk.py`, `test_ui_narrative.py` | ✅ |
+| 5 | Невалидный/явно отсутствующий конфиг показывает уведомление и не создаёт воркер; отсутствующий дефолтный конфиг молча выключает слой | `test_narrative_desk_composition.py`, `test_narrative_config.py` | ✅ |
+| 6 | Пересказ не меняет `CampaignState` и `state_hash`, не попадает в сейв | `test_narrative_desk.py`, `test_ui_narrative.py` | ✅ |
+| 7 | Смена кампании/персонажа/загрузка/выход в меню/закрытие сбрасывают экранное состояние и отменяют ожидающие задачи | `test_narrative_desk.py`, `test_ui_narrative.py` | ✅ |
+| 8 | Детали письма прокручиваются, ответы закреплены, клики и колесо мыши согласованы; строки локализованы | `test_ui_narrative.py`, `test_ui_localization.py` | ✅ |
+
+## 2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `pytest` | 619 passed |
+| `ruff check src tests` | All checks passed |
+| `ruff format --check src tests` | 202 files already formatted |
+| `mypy src` | no issues in 134 source files |
+| `content_lint` | version 0.2.0, schema 6, 61 province, 61 scenario rows, 9600 ticks |
+| `check --seed 42` | save/load ok, hash `sha256:fe20518e…` |
+| `simlab check` | save/load ok |
+
+Проверка этапа B выполнена с фейковыми нарраторами и реальным
+`ThreadedNarrativeRunner`; живой smoke против локального `llama.cpp` в этом
+этапе не повторялся (адаптер этапа A остаётся без изменений, провайдер
+опционален).
+
+## 3. Что осталось
+
+- Этап C: диалоги NPC по Book 6 §6.9 и валидируемое применение
+  `promises`/`disclosures` через доменные команды.
+- Streaming и пересказ в архиве/семье не входили в этап B.
