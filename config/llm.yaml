@@ -1,0 +1,29 @@
+# Optional LLM narrative layer. The game works fully with enabled: false
+# because TemplateNarrator is always available. This local profile points at a
+# llama.cpp-compatible server; enable it for manual narrative testing.
+format: 1
+enabled: false
+provider: openai_compatible
+base_url: "http://127.0.0.1:1337/v1"
+model: "AtomicChat/gemma-4-E4B-it-Q4_K_M"
+# Name of an environment variable holding the API key (never the key itself).
+api_key_env: null
+timeout: 20.0
+max_retries: 1
+temperature: 0.2
+max_tokens: 320
+# Provider-specific request fields forwarded verbatim. Reserved protocol fields
+# (model, messages, stream, temperature, max_tokens) are rejected. Gemma 4 on
+# llama.cpp needs thinking disabled to return a strict JSON answer instead of
+# reasoning_content.
+extra_body:
+  chat_template_kwargs:
+    enable_thinking: false
+circuit_breaker:
+  failure_threshold: 3
+  cooldown_seconds: 60.0
+cache:
+  enabled: true
+  # null uses the per-user cache directory next to the save directory.
+  path: null
+  max_entries: 256

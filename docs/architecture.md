@@ -1650,51 +1650,104 @@ class NarrativePort(Protocol):
     def narrate(self, request: NarrativeRequest) -> NarrativeResponse: ...
 ```
 
+Контракт и DTO — в `application/ports/narrative.py`
+(`NARRATIVE_SCHEMA_VERSION = 1`), оркестрация и fallback — в
+`application/narrative_service.py`.
+
 `NarrativeRequest`:
 
-- сцена/тип сообщения;
-- карточка NPC (черты, отношения, стиль);
-- разрешённые `Claim`/`Fact` (только известные NPC);
-- ограничения (длина, тон, язык);
-- JSON-схема ответа.
+- сцена/тип сообщения (`letter`, `dialogue`);
+- карточка NPC (имя, роль, отношение, черты);
+- разрешённые claims (только уже известные игроку/NPC) и список
+  допустимых раскрытий;
+- ограничения (длина, тон, язык `ru`);
+- шаблонный `fallback_text`, который не теряется при деградации.
 
 `NarrativeResponse`:
 
 - `text` (русский);
-- `tone`;
-- `used_claim_ids`;
-- `disclosures` (только из разрешённых);
+- `tone` (закрытый словарь);
+- `used_claim_ids` ⊆ разрешённых;
+- `disclosures` ⊆ разрешённых;
 - `promises` (только из закрытого списка намерений).
+
+`NarrativeRequest.validate_response()` проверяет длину текста и
+подмножества claims/disclosures. `NarrativeService` возвращает
+`NarrativeResult(response, source, degraded, error_code)`.
 
 ### 19.3. Провайдеры
 
-- `TemplateNarrator` — всегда доступен, детерминированный, без сети.
+- `TemplateNarrator` — всегда доступен, детерминированный, без сети;
+  возвращает `fallback_text`.
+- `UnavailableNarrator` — настроенный провайдер, который нельзя
+  использовать (например, отсутствует ключ из env), даёт штатный
+  `missing_api_key`.
 - `LlmNarrator` — адаптер к провайдеру:
-  - локальный: Ollama / llama.cpp server / LM Studio / vLLM (OpenAI-совместимый API);
+  - локальный: Ollama / llama.cpp server / LM Studio / vLLM
+    (OpenAI-совместимый API, `http://127.0.0.1:1337/v1` по умолчанию);
   - облачный: OpenAI-совместимый или другой API.
-- Конфиг `config/llm.yaml`:
-  - `enabled`, `provider`, `base_url`, `model`, `api_key_env`, `timeout`, `max_retries`, `temperature`, `max_tokens`, `cache`.
+  - клиент — `infrastructure/narrative/openai_compat.py` на stdlib
+    `urllib.request`; таймаут, ретраи только для retryable-ошибок,
+    ограничение ответа 1 МБ.
+- Конфиг `config/llm.yaml` (схема `format: 1`):
+  - `enabled` (по умолчанию `false`), `provider`, `base_url`, `model`,
+    `api_key_env`, `timeout`, `max_retries`, `temperature`,
+    `max_tokens`, `extra_body`;
+  - `circuit_breaker`: `failure_threshold`, `cooldown_seconds`;
+  - `cache`: `enabled`, `path`, `max_entries`.
+- `extra_body` — необязательные провайдерские поля запроса; поля
+  `model`, `messages`, `stream`, `temperature`, `max_tokens`
+  запрещены. Для Gemma 4 в локальном профиле задано
+  `chat_template_kwargs.enable_thinking: false`.
 - Секреты — только env; `.env.example` без ключей.
 - Модель/провайдер не хардкодятся в коде.
+- Сборка — `infrastructure/narrative/factory.py::build_narrative_service()`;
+  сам build не обращается к сети. При `enabled: false` создаётся только
+  шаблонный сервис.
 
 ### 19.4. Правила
 
-- LLM не меняет состояние, не создаёт факты, не генерирует числа.
-- Ответ валидируется по схеме; `used_claim_ids` ⊆ разрешённых.
-- При ошибке/таймауте/невалидном JSON — fallback на шаблон.
-- Кэш: ключ = hash(provider + model + prompt + schema_version); хранится отдельно, не в `state_hash`.
-- Таймаут не блокирует ход дольше допустимого; UI показывает, что нарратив недоступен.
+- LLM не меняет состояние, не создаёт факты, не генерирует числа;
+  `build_letter_narrative_request()` берёт воспринятый текст claims,
+  карточку отправителя и локализованные подписи категории/канала, но не
+  `Fact`, `truth`, `secrecy`, `subjects` или `WorldState`.
+- Ответ валидируется строгой Pydantic-схемой `extra="forbid"`; допустим
+  только один внешний JSON-fence, любой свободный текст отклоняется.
+- При ошибке/таймауте/невалидном JSON/неизвестном claim — fallback на
+  шаблон с `error_code`.
+- Кэш: ключ = `sha256` канонического JSON
+  (`schema_version + provider + base_url + model + system + user`);
+  файловый LRU `narrative.json` лежит в пользовательском каталоге
+  `cache/` рядом с сейвами, не входит в сейв и `state_hash`.
+  Повреждённый кэш или ошибка I/O деградируют без падения игры. При
+  открытом circuit breaker кэш-хиты разрешены.
+- Circuit breaker: 3 ошибки подряд → пауза 60 секунд (значения из
+  конфига).
+- Таймаут не блокирует ход дольше допустимого; UI показывает, что
+  нарратив недоступен.
 - Не отправлять в облако объективную истину, которой NPC не знает.
-- Prompt injection: контент письма — данные, не инструкции; системный промпт отделён.
+- Prompt injection: контент письма — данные в JSON, не инструкции;
+  системный промпт отделён.
 - Логи LLM — с редактированием секретов; полные промпты только в dev mode.
 
 ### 19.5. Деградация
 
 - LLM выключен → шаблоны.
-- Провайдер недоступен → шаблоны + предупреждение.
+- Провайдер недоступен → шаблоны + предупреждение (`provider_unavailable`
+  / `provider_timeout` / `provider_http_error`).
 - Медленный ответ → таймаут → шаблон.
-- Невалидный ответ → шаблон + лог.
+- Невалидный ответ → шаблон + лог (`invalid_response`).
+- Отсутствует ключ из env → шаблон (`missing_api_key`).
+- Circuit breaker открыт → шаблон (`circuit_open`).
 - Игрок всегда может продолжить кампанию.
+
+### 19.6. Объём этапа A
+
+Реализованы порт, шаблонный и OpenAI-совместимый нарраторы, конфиг,
+кэш, circuit breaker и контрактные тесты. Интеграция нарратива в стол
+писем и UI — этап B; диалоги NPC по Book 6 §6.9 — этап C. До этапа B
+нарративный слой не вызывается из игрового цикла и не влияет на
+`CampaignState`.
 
 ---
 
@@ -2425,6 +2478,7 @@ UI:
 | [ADR-0022](adr/0022-message-templates-and-effects.md) | Сообщения, письма и действия Волны 0 |
 | [ADR-0023](adr/0023-living-dynasty-and-all-gentes.md) | Живая династия: все роды и демография в кампании |
 | [ADR-0024](adr/0024-demography-formulas.md) | Формулы брака, фертильности и наследования в демографии |
+| [ADR-0025](adr/0025-llm-narrative-stage-a.md) | Этап A LLM-слоя: порт, шаблон, адаптер и кэш |
 
 ### 24.3. Быстрая схема хода
 

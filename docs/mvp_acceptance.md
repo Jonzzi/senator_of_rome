@@ -205,3 +205,58 @@ hash; 400-летний прогон seed 1 — `gens_extinct: no`.
   маркирует целевой сценарий и печатает метрики демографии.
 - Экономика, законы кроме агнатического первенства, армия, движение по
   карте, семена и LLM вне этапа.
+
+---
+
+# Приёмка этапа A — LLM-слой (порт, шаблон, адаптер, кэш)
+
+> Дата: 2026-12-19. Область: `NarrativePort`, `TemplateNarrator`,
+> OpenAI-совместимый адаптер, конфиг `config/llm.yaml`, кэш вне сейва,
+> circuit breaker и контрактные тесты (ADR-0025).
+> Интеграция нарратива в стол писем и UI — этап B, диалоги NPC — этап C.
+
+---
+
+## 1. Критерии приёмки
+
+| № | Критерий | Проверка | Итог |
+|---|---|---|---|
+| 1 | Контракт запроса/ответа, закрытые словари и валидация claims/disclosures/длины | `test_narrative_contract.py` | ✅ |
+| 2 | `NarrativeService` всегда даёт шаблонный fallback с `source`/`degraded`/`error_code` | `test_narrative_service.py` | ✅ |
+| 3 | Запрос письма содержит только воспринятые claims, карточку отправителя и локализованные подписи | `test_narrative_service.py` | ✅ |
+| 4 | `config/llm.yaml` по умолчанию выключен, секреты только из env, `extra_body` не переопределяет протокольные поля | `test_narrative_config.py` | ✅ |
+| 5 | Кэш LRU хранится вне сейва, переживает перезапуск и деградирует при повреждении | `test_narrative_cache.py` | ✅ |
+| 6 | Строгая JSON-схема, кэш валидных ответов, ретраи, circuit breaker, `extra_body` клиента | `test_narrative_llm.py` | ✅ |
+| 7 | Нарратив не меняет `CampaignState` и `state_hash` | `test_narrative_service.py`, ручной smoke | ✅ |
+| 8 | Ручной smoke против локального `llama.cpp` (`127.0.0.1:1337/v1`) | сценарий ниже | ✅ |
+
+---
+
+## 2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `pytest` | 568 passed |
+| `ruff check src tests` | All checks passed |
+| `ruff format --check src tests` | 194 files already formatted |
+| `mypy src` | no issues in 130 source files |
+| `content_lint` | version 0.2.0, schema 6, 61 province, 61 scenario rows, 9600 ticks |
+| `check --seed 42` | save/load ok, hash `sha256:fe20518e…` |
+| `simlab check` | save/load ok |
+
+Ручной smoke: `build_narrative_service()` с временным `enabled: true` и
+временным `cache_path` на письме `msg_000001` (`senate_summons`) вернул
+`source=llm`, `degraded=False`, русский текст с валидным тоном и
+`used_claim_ids=['claim_000001']`, `state_hash` не изменился. Повторный
+вызов обслужен кэшем без обращения к провайдеру.
+
+---
+
+## 3. Что осталось
+
+- Этап B: подключение `NarrativeService` к столу писем и UI,
+  отображение источника/деградации без утечки объективной истины.
+- Этап C: диалоги NPC по Book 6 §6.9 и валидируемое применение обещаний
+  через доменные команды.
+- Фоновый/асинхронный вызов провайдера, чтобы не блокировать поток UI на
+  время таймаута.
